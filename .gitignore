@@ -1,0 +1,19 @@
+# Python / Flask
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual env
+venv/
+.env
+
+# Databases & local state
+database.db
+instance/
+*.sqlite3
+
+# Editors/OS
+.vscode/
+.idea/
+.DS_Store
+*.log
