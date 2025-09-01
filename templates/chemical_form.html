@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Chemical Release Form{% endblock %}
+
+{% block content %}
+<h2>Chemical Release Form</h2>
+<form method="POST">
+    <h5 class="mt-3">Basic Info</h5>
+    <input name="program" class="form-control mb-2" placeholder="Program" required>
+    <input name="course_code" class="form-control mb-2" placeholder="Subject/Course Code" required>
+    <input name="title" class="form-control mb-2" placeholder="Title">
+    <input name="section" class="form-control mb-2" placeholder="Grade/Year Level and Section/Block">
+    <input name="course_description" class="form-control mb-2" placeholder="Subject Course Description">
+    <input name="activity_no" class="form-control mb-2" placeholder="Activity Number">
+
+    <h5 class="mt-4">Schedule Info</h5>
+    <input name="schedule" class="form-control mb-2" placeholder="Schedule Day/Time">
+    <input name="group_count" type="number" min="1" class="form-control mb-2" placeholder="No. of Groups">
+    <input name="date_needed" type="date" class="form-control mb-2" required>
+    <input name="instructor" class="form-control mb-2" placeholder="Instructor Name" required>
+    <input name="instructor_signature" class="form-control mb-2" placeholder="Instructor Signature">
+
+    <h5 class="mt-4">Chemical Details</h5>
+    <input name="chemical_name" class="form-control mb-2" placeholder="Chemical/Solution Name" required>
+    <input name="formula" class="form-control mb-2" placeholder="Chemical Formula">
+    <input name="concentration" class="form-control mb-2" placeholder="Solution (Concentration)">
+    <select name="is_concentrated" class="form-control mb-2" required>
+        <option value="" disabled selected>Concentrated? (Yes/No)</option>
+        <option value="Yes">Yes</option>
+        <option value="No">No</option>
+    </select>
+    <input name="volume_needed" type="number" min="1" class="form-control mb-2" placeholder="Volume/Weight Needed" required>
+    <textarea name="instructions" class="form-control mb-2" placeholder="Working Instructions"></textarea>
+    <textarea name="remarks" class="form-control mb-2" placeholder="Remarks (LID)"></textarea>
+
+    <h5 class="mt-4">LID Staff</h5>
+    <input name="received_by" class="form-control mb-2" placeholder="Received by">
+    <input name="received_date" type="date" class="form-control mb-2" placeholder="Received Date">
+    <input name="returned_to" class="form-control mb-2" placeholder="Returned to">
+    <input name="returned_date" type="date" class="form-control mb-2" placeholder="Returned Date">
+    <input name="released_to" class="form-control mb-2" placeholder="Released to">
+    <input name="released_date" type="date" class="form-control mb-2" placeholder="Release Date">
+
+    <button type="submit" class="btn btn-primary mt-3">Submit</button>
+    <a href="/" class="btn btn-secondary mt-3">Back to Main Menu</a>
+</form>
+{% endblock %}

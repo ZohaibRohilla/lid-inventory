@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block title %}Lab Equipment Inventory{% endblock %}
+
+{% block content %}
+<h2>Lab Equipment Inventory</h2>
+
+<a href="/inventory/add" class="btn btn-primary mb-3">Add Item</a>
+
+<table class="table table-bordered table-dark table-hover">
+    <thead>
+    <tr>
+        <th>Name</th>
+        <th>Stock</th>
+        <th>Description</th>
+        <th>Actions</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for item in items %}
+    <tr>
+        <td>{{ item.name }}</td>
+        <td>{{ item.stock }}</td>
+        <td>{{ item.description }}</td>
+        <td>
+            <a href="/inventory/edit/{{ item.id }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

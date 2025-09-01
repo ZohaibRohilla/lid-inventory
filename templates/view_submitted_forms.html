@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+
+{% block title %}View Submitted Forms{% endblock %}
+
+{% block content %}
+<h1 class="mb-4 text-center">View Submitted Forms</h1>
+
+<div class="d-grid gap-3 col-6 mx-auto">
+    <a href="/view-equipment-forms" class="btn btn-outline-primary btn-lg">Equipment Release Forms</a>
+    <a href="/view-chemical-forms" class="btn btn-outline-success btn-lg">Chemical Release Forms</a>
+    <a href="/view-damage-forms" class="btn btn-outline-danger btn-lg">Damaged Materials Forms</a>
+</div>
+
+{% endblock %}

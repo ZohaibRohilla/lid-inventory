@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Borrowed Equipment{% endblock %}
+
+{% block content %}
+<h2 class="mb-4 text-center">Borrowed Equipment</h2>
+
+<table class="table table-bordered">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Equipment</th>
+        <th>Borrowed By</th>
+        <th>Checked Out At</th>
+        <th>Action</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for item in items %}
+    <tr>
+        <td>{{ item.id }}</td>
+        <td>{{ item.name }}</td>
+        <td>{{ item.checked_out_by }}</td>
+        <td>{{ item.checked_out_at }}</td>
+        <td>
+            <a href="{{ url_for('return_item', item_id=item.id) }}"
+               class="btn btn-success btn-sm">Return</a>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

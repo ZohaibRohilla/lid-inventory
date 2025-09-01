@@ -1,17 +1,40 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Lab Inventory Main Menu</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="p-5 text-center">
-<h1 class="mb-4">Lab Inventory System</h1>
+{% extends 'base.html' %}
 
+{% block title %}Main Menu{% endblock %}
+
+{% block content %}
+<h1 class="mb-4 text-center">Lab Inventory System</h1>
+
+<!-- Alerts Section -->
+{% if overdue_alerts or low_stock_alerts %}
+<div class="container mb-4">
+    {% for alert in overdue_alerts %}
+    <div class="alert alert-danger" role="alert">
+        {{ alert }}
+    </div>
+    {% endfor %}
+
+    {% for alert in low_stock_alerts %}
+    <div class="alert alert-warning" role="alert">
+        {{ alert }}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Main Buttons -->
 <div class="d-grid gap-3 col-6 mx-auto">
     <a href="/release-form" class="btn btn-outline-primary btn-lg">Equipment Release Form</a>
     <a href="/chemical-release-form" class="btn btn-outline-success btn-lg">Chemical Release Form</a>
     <a href="/damage-form" class="btn btn-outline-danger btn-lg">Damaged Materials Form</a>
     <a href="/inventory" class="btn btn-outline-dark btn-lg">View Equipment Inventory</a>
+    <a href="/view-submitted-forms" class="btn btn-outline-warning btn-lg">View Submitted Forms</a>
+    <a href="/borrowed-equipment" class="btn btn-outline-primary btn-lg">Borrowed Equipment</a>
+
+    {% if role == 'lid_head' %}
+    <a href="/user-management" class="btn btn-outline-info btn-lg">User Management</a>
+    {% endif %}
+
+    <a href="/logout" class="btn btn-outline-secondary btn-lg">Log Out</a>
 </div>
-</body>
-</html>
+{% endblock %}

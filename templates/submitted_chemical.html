@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Submitted Chemical Release Forms{% endblock %}
+
+{% block content %}
+<h2 class="mb-4 text-center">Submitted Chemical Release Forms</h2>
+
+<table class="table table-bordered">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Program</th>
+        <th>Course Code</th>
+        <th>Chemical Name</th>
+        <th>Volume Needed</th>
+        <th>Instructor</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for form in forms %}
+    <tr>
+        <td>{{ form.id }}</td>
+        <td>{{ form.program }}</td>
+        <td>{{ form.course_code }}</td>
+        <td>{{ form.chemical_name }}</td>
+        <td>{{ form.volume_needed }}</td>
+        <td>{{ form.instructor }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<a href="/export-chemical-csv" class="btn btn-success mt-4">Export to CSV</a>
+{% endblock %}

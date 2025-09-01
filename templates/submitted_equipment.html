@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block title %}Submitted Equipment Release Forms{% endblock %}
+
+{% block content %}
+<h2 class="mb-4 text-center">Submitted Equipment Release Forms</h2>
+
+<table class="table table-bordered">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Program</th>
+        <th>Course</th>
+        <th>Equipment</th>
+        <th>Qty</th>
+        <th>Date Needed</th>
+        <th>Instructor</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for form in forms %}
+    <tr>
+        <td>{{ form.id }}</td>
+        <td>{{ form.program }}</td>
+        <td>{{ form.course }}</td>
+        <td>{{ form.equipment }}</td>
+        <td>{{ form.qty }}</td>
+        <td>{{ form.date_needed }}</td>
+        <td>{{ form.instructor }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<a href="/export-equipment-csv" class="btn btn-success mt-4">Export to CSV</a>
+{% endblock %}

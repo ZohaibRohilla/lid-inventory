@@ -5,8 +5,37 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="5dc61cec-2e48-42ba-9d61-334d06f4b1b0" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.gitattributes" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" />
+      <change afterPath="$PROJECT_DIR$/create_admin.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/create_users.py" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/img/Facade-3088x2059-2.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/img/UST-Legazpi_Seal.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/img/ustl-picture.jpg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/img/ustl.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/img/ustl2.png" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/img/ustl3.jpg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/static/img/ustl4.jpg" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/base.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/borrowed_equipment.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/chemical_form.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/damage_form.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/inventory.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/inventory_form.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/login.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/submitted_chemical.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/submitted_damage.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/submitted_equipment.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/user_management.html" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/templates/view_submitted_forms.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/inventory_app.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/inventory_app.iml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/instance/database.db" beforeDir="false" afterPath="$PROJECT_DIR$/instance/database.db" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/models.py" beforeDir="false" afterPath="$PROJECT_DIR$/models.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/rules.py" beforeDir="false" afterPath="$PROJECT_DIR$/rules.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/add_item.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/add_item.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/index.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/main_menu.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/main_menu.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/templates/release_form.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/release_form.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -16,12 +45,16 @@
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
       <list>
+        <option value="Python Script" />
         <option value="HTML File" />
       </list>
     </option>
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="MarkdownSettingsMigration">
+    <option name="stateVersion" value="1" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 0
@@ -31,21 +64,26 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "DefaultHtmlFileTemplate": "HTML File",
-    "Python.app.executor": "Run",
-    "RunOnceActivity.OpenProjectViewOnStart": "true",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "git-widget-placeholder": "main",
-    "kotlin-language-version-configured": "true",
-    "last_opened_file_path": "C:/Users/Zohaib Rohilla/Downloads/inventory_app",
-    "project.structure.last.edited": "Modules",
-    "project.structure.proportion": "0.15",
-    "project.structure.side.proportion": "0.2",
-    "settings.editor.selected.configurable": "preferences.keymap"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;DefaultHtmlFileTemplate&quot;: &quot;HTML File&quot;,
+    &quot;Python.app.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;C:/Users/Zohaib Rohilla/Downloads/inventory_app&quot;,
+    &quot;project.structure.last.edited&quot;: &quot;Project&quot;,
+    &quot;project.structure.proportion&quot;: &quot;0.15&quot;,
+    &quot;project.structure.side.proportion&quot;: &quot;0.2&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.keymap&quot;
   }
-}]]></component>
+}</component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="C:\Users\Zohaib Rohilla\Downloads\inventory_app\static\img" />
+    </key>
+  </component>
   <component name="RunManager">
     <configuration name="app" type="PythonConfigurationType" factoryName="Python" temporary="true" nameIsGenerated="true">
       <module name="inventory_app" />

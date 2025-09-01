@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Submitted Damage Reports{% endblock %}
+
+{% block content %}
+<h2 class="mb-4 text-center">Submitted Damage Reports</h2>
+
+<table class="table table-bordered">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Material</th>
+        <th>Specification</th>
+        <th>Price</th>
+        <th>Action Taken</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for form in forms %}
+    <tr>
+        <td>{{ form.id }}</td>
+        <td>{{ form.name }}</td>
+        <td>{{ form.material_name }}</td>
+        <td>{{ form.specification }}</td>
+        <td>{{ form.price }}</td>
+        <td>{{ form.action_taken }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<a href="/export-damage-csv" class="btn btn-success mt-4">Export to CSV</a>
+{% endblock %}
