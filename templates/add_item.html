@@ -1,19 +1,45 @@
 {% extends 'base.html' %}
-
 {% block title %}Add Equipment{% endblock %}
 
 {% block content %}
-<h2>Add New Equipment</h2>
-<form method="POST">
-    <div class="mb-3">
-        <label>Equipment Name</label>
-        <input type="text" name="name" class="form-control" required>
-    </div>
-    <div class="mb-3">
-        <label>Checked Out By</label>
-        <input type="text" name="user" class="form-control" required>
-    </div>
-    <button class="btn btn-success">Add</button>
-    <a href="/" class="btn btn-secondary ms-2">Back to Main Menu</a>
-</form>
+<style>
+  .add-item h2{ margin:6px 0 14px; }
+  .form-wrap{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:22px;
+    box-shadow:0 8px 22px rgba(0,0,0,.06); max-width:520px;
+  }
+  .form-group{ margin-bottom:16px; }
+  label{ font-weight:600; display:block; margin-bottom:6px; }
+  input{
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid #d1d5db;
+    font-size:14px;
+  }
+  .actions{ margin-top:12px; display:flex; gap:8px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .btn-success{ background:#22c55e; color:#fff; border-color:#22c55e; }
+  .btn-secondary{ background:#f3f4f6; color:#111827; }
+</style>
+
+<div class="add-item">
+  <h2>Add New Equipment</h2>
+  <div class="form-wrap">
+    <form method="POST">
+      <div class="form-group">
+        <label for="name">Equipment Name</label>
+        <input type="text" id="name" name="name" required>
+      </div>
+      <div class="form-group">
+        <label for="user">Checked Out By</label>
+        <input type="text" id="user" name="user" required>
+      </div>
+      <div class="actions">
+        <button class="btn btn-success" type="submit">Add</button>
+        <a href="{{ url_for('main_menu') }}" class="btn btn-secondary">Back to Main Menu</a>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}

@@ -1,24 +1,69 @@
 {% extends 'base.html' %}
-
 {% block title %}{{ mode }} Inventory Item{% endblock %}
 
 {% block content %}
-<h2>{{ mode }} Inventory Item</h2>
+<style>
+  /* Scoped to this template */
+  .invform h2{ margin:6px 0 14px; }
+  .card{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+    padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  .grid.one{ grid-template-columns: 1fr; }
+  .field label{ display:block; font-size:14px; margin:8px 0 6px; color:#374151; }
+  .input, .textarea{
+    width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:15px;
+    outline:none; transition:border-color .15s, box-shadow .15s; background:#fff;
+  }
+  .input:focus, .textarea:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
+  .textarea{ min-height:110px; resize:vertical; }
 
-<form method="POST">
-    <div class="mb-3">
-        <label>Name:</label>
-        <input name="name" class="form-control" value="{{ item.name if item else '' }}" required>
-    </div>
-    <div class="mb-3">
-        <label>Stock:</label>
-        <input type="number" name="stock" class="form-control" value="{{ item.stock if item else 0 }}" required>
-    </div>
-    <div class="mb-3">
-        <label>Description:</label>
-        <textarea name="description" class="form-control">{{ item.description if item else '' }}</textarea>
-    </div>
-    <button class="btn btn-success">{{ mode }}</button>
-    <a href="/inventory" class="btn btn-secondary ms-2">Cancel</a>
-</form>
+  .actions{ margin-top:14px; display:flex; gap:8px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
+  .btn-primary:active{ transform:translateY(1px); }
+  .btn-secondary{ background:#fff; color:#111827; }
+
+  @media (max-width:980px){ .grid{ grid-template-columns:1fr; } }
+</style>
+
+<div class="invform">
+  <h2>{{ mode }} Inventory Item</h2>
+
+  <div class="card">
+    <form method="POST">
+      <div class="grid">
+        <div class="field">
+          <label for="name">Name</label>
+          <input id="name" class="input" name="name" required
+                 value="{{ item.name if item else '' }}" placeholder="e.g., Microscope">
+        </div>
+
+        <div class="field">
+          <label for="stock">Stock</label>
+          <input id="stock" class="input" type="number" name="stock" min="0" required
+                 value="{{ item.stock if item else 0 }}">
+        </div>
+      </div>
+
+      <div class="grid one">
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" class="textarea" name="description"
+                    placeholder="Optional notes or specs">{{ item.description if item else '' }}</textarea>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-primary" type="submit">{{ mode }}</button>
+        <a class="btn btn-secondary" href="{{ url_for('view_inventory') }}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
+

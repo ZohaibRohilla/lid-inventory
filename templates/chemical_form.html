@@ -1,47 +1,189 @@
 {% extends 'base.html' %}
-
 {% block title %}Chemical Release Form{% endblock %}
 
 {% block content %}
-<h2>Chemical Release Form</h2>
-<form method="POST">
-    <h5 class="mt-3">Basic Info</h5>
-    <input name="program" class="form-control mb-2" placeholder="Program" required>
-    <input name="course_code" class="form-control mb-2" placeholder="Subject/Course Code" required>
-    <input name="title" class="form-control mb-2" placeholder="Title">
-    <input name="section" class="form-control mb-2" placeholder="Grade/Year Level and Section/Block">
-    <input name="course_description" class="form-control mb-2" placeholder="Subject Course Description">
-    <input name="activity_no" class="form-control mb-2" placeholder="Activity Number">
+<style>
+  /* === Match styles used in Equipment Release Form === */
+  .chem h2{ margin:6px 0 14px; }
+  .section-title{ margin:18px 0 8px; font-weight:600; }
+  .grid{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px; }
+  .grid.two{ grid-template-columns: 1fr 1fr; }
+  .grid.one{ grid-template-columns: 1fr; }
 
-    <h5 class="mt-4">Schedule Info</h5>
-    <input name="schedule" class="form-control mb-2" placeholder="Schedule Day/Time">
-    <input name="group_count" type="number" min="1" class="form-control mb-2" placeholder="No. of Groups">
-    <input name="date_needed" type="date" class="form-control mb-2" required>
-    <input name="instructor" class="form-control mb-2" placeholder="Instructor Name" required>
-    <input name="instructor_signature" class="form-control mb-2" placeholder="Instructor Signature">
+  .field label{
+    display:block; font-size:14px; margin:8px 0 6px; color:#374151;
+  }
+  .input, .select, .textarea{
+    width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:15px;
+    outline:none; transition:border-color .15s, box-shadow .15s; background:#fff;
+  }
+  .textarea{ min-height:90px; resize:vertical; }
+  .input:focus, .select:focus, .textarea:focus{
+    border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15);
+  }
 
-    <h5 class="mt-4">Chemical Details</h5>
-    <input name="chemical_name" class="form-control mb-2" placeholder="Chemical/Solution Name" required>
-    <input name="formula" class="form-control mb-2" placeholder="Chemical Formula">
-    <input name="concentration" class="form-control mb-2" placeholder="Solution (Concentration)">
-    <select name="is_concentrated" class="form-control mb-2" required>
-        <option value="" disabled selected>Concentrated? (Yes/No)</option>
-        <option value="Yes">Yes</option>
-        <option value="No">No</option>
-    </select>
-    <input name="volume_needed" type="number" min="1" class="form-control mb-2" placeholder="Volume/Weight Needed" required>
-    <textarea name="instructions" class="form-control mb-2" placeholder="Working Instructions"></textarea>
-    <textarea name="remarks" class="form-control mb-2" placeholder="Remarks (LID)"></textarea>
+  .actions{ margin-top:16px; display:flex; gap:8px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
+  .btn-primary:active{ transform:translateY(1px); }
+  .btn-secondary{ background:#fff; color:#111827; }
 
-    <h5 class="mt-4">LID Staff</h5>
-    <input name="received_by" class="form-control mb-2" placeholder="Received by">
-    <input name="received_date" type="date" class="form-control mb-2" placeholder="Received Date">
-    <input name="returned_to" class="form-control mb-2" placeholder="Returned to">
-    <input name="returned_date" type="date" class="form-control mb-2" placeholder="Returned Date">
-    <input name="released_to" class="form-control mb-2" placeholder="Released to">
-    <input name="released_date" type="date" class="form-control mb-2" placeholder="Release Date">
+  @media (max-width: 980px){
+    .grid, .grid.two{ grid-template-columns:1fr; }
+  }
+</style>
 
-    <button type="submit" class="btn btn-primary mt-3">Submit</button>
-    <a href="/" class="btn btn-secondary mt-3">Back to Main Menu</a>
-</form>
+<div class="chem">
+  <h2>Chemical Release Form</h2>
+
+  <form method="POST" action="{{ url_for('chemical_release_form') }}">
+    <!-- Basic Info -->
+    <div class="grid two">
+      <div class="field">
+        <label>Program</label>
+        <input class="input" name="program" required placeholder="Program">
+      </div>
+      <div class="field">
+        <label>Subject/Course Code</label>
+        <input class="input" name="course_code" required placeholder="Subject/Course Code">
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="field">
+        <label>Title</label>
+        <input class="input" name="title" placeholder="Title">
+      </div>
+      <div class="field">
+        <label>Grade/Year Level & Section/Block</label>
+        <input class="input" name="section" placeholder="Grade/Year / Section / Block">
+      </div>
+    </div>
+
+    <div class="grid one">
+      <div class="field">
+        <label>Subject/Course Description</label>
+        <input class="input" name="course_description" placeholder="Description">
+      </div>
+      <div class="field">
+        <label>Activity Number</label>
+        <input class="input" name="activity_no" placeholder="e.g., 3">
+      </div>
+    </div>
+
+    <!-- Schedule Info -->
+    <div class="section-title">Schedule Info</div>
+    <div class="grid">
+      <div class="field">
+        <label>Schedule Day/Time</label>
+        <input class="input" name="schedule" placeholder="Day / Time">
+      </div>
+      <div class="field">
+        <label>No. of Groups</label>
+        <input class="input" type="number" name="group_count" min="1" placeholder="e.g., 5">
+      </div>
+      <div class="field">
+        <label>Date Needed</label>
+        <input class="input" type="date" name="date_needed" required>
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="field">
+        <label>Instructor Name</label>
+        <input class="input" name="instructor" required placeholder="Instructor Name">
+      </div>
+      <div class="field">
+        <label>Instructor Signature</label>
+        <input class="input" name="instructor_signature" placeholder="Signature / Initials">
+      </div>
+    </div>
+
+    <!-- Chemical Details -->
+    <div class="section-title">Chemical Details</div>
+    <div class="grid two">
+      <div class="field">
+        <label>Chemical/Solution Name</label>
+        <input class="input" name="chemical_name" required placeholder="e.g., Sodium Chloride">
+      </div>
+      <div class="field">
+        <label>Chemical Formula</label>
+        <input class="input" name="formula" placeholder="e.g., NaCl">
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="field">
+        <label>Solution (Concentration)</label>
+        <input class="input" name="concentration" placeholder="e.g., 0.9%">
+      </div>
+      <div class="field">
+        <label>Concentrated?</label>
+        <select class="select" name="is_concentrated" required>
+          <option value="" disabled selected>Choose...</option>
+          <option value="Yes">Yes</option>
+          <option value="No">No</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid one">
+      <div class="field">
+        <label>Volume/Weight Needed</label>
+        <input class="input" type="number" name="volume_needed" min="1" required placeholder="Amount">
+      </div>
+      <div class="field">
+        <label>Working Instructions</label>
+        <textarea class="textarea" name="instructions" placeholder="Any preparation/handling instructions"></textarea>
+      </div>
+      <div class="field">
+        <label>Remarks (LID)</label>
+        <textarea class="textarea" name="remarks" placeholder="Internal notes"></textarea>
+      </div>
+    </div>
+
+    <!-- LID Staff -->
+    <div class="section-title">To be Accomplished by LID Staff</div>
+    <div class="grid two">
+      <div class="field">
+        <label>Received By</label>
+        <input class="input" name="received_by" placeholder="Staff Name">
+      </div>
+      <div class="field">
+        <label>Received Date</label>
+        <input class="input" type="date" name="received_date">
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="field">
+        <label>Returned To</label>
+        <input class="input" name="returned_to" placeholder="Staff Name">
+      </div>
+      <div class="field">
+        <label>Returned Date</label>
+        <input class="input" type="date" name="returned_date">
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="field">
+        <label>Released To</label>
+        <input class="input" name="released_to" placeholder="Instructor / Student">
+      </div>
+      <div class="field">
+        <label>Release Date</label>
+        <input class="input" type="date" name="released_date">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Submit</button>
+      <a class="btn btn-secondary" href="{{ url_for('main_menu') }}">Cancel</a>
+    </div>
+  </form>
+</div>
 {% endblock %}

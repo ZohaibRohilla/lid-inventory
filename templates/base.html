@@ -1,22 +1,210 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>{% block title %}Lab Inventory System{% endblock %}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <meta charset="utf-8" />
+  <title>{% block title %}LID Inventory System{% endblock %}</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{
+      --brand-yellow:#f6c223;  /* header color from the mock */
+      --sidebar-bg:#f3f4f6;    /* light gray */
+      --sidebar-item:#111827;  /* text */
+      --sidebar-muted:#6b7280;
+      --sidebar-active:#eab308;/* active pill */
+      --border:#e5e7eb;
+      --card-bg:#ffffff;
+      --radius:14px;
+      --shadow:0 12px 28px rgba(0,0,0,.08);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:#111827;
+      background:#ffffff;
+    }
+
+    /* App layout (no sidebar on login, but login shouldn't extend this file) */
+    .app{
+      display:grid;
+      grid-template-rows: 64px 1fr;
+      height:100vh;
+    }
+
+    /* Header */
+    .header{
+      background:var(--brand-yellow);
+      display:flex;
+      align-items:center;
+      padding: 0 18px;
+      gap:14px;
+      border-bottom:1px solid rgba(0,0,0,.06);
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      font-weight:700;
+    }
+    .brand small{
+      display:block;
+      font-weight:500;
+      opacity:.9;
+    }
+    .spacer{flex:1}
+    .userbox{
+      display:flex; align-items:center; gap:10px;
+      font-size:14px;
+    }
+    .logout{
+      background:#fff;
+      border:1px solid var(--border);
+      padding:6px 10px;
+      border-radius:8px;
+      text-decoration:none;
+      color:#111827;
+    }
+    .logout:hover{background:#f9fafb}
+
+    /* Main area: sidebar + content */
+    .main{
+      display:grid;
+      grid-template-columns: 240px 1fr;
+      gap:16px;
+      padding:16px;
+    }
+
+    /* Sidebar */
+    .sidebar{
+      background:var(--sidebar-bg);
+      border:1px solid var(--border);
+      border-radius:12px;
+      padding:12px;
+      height: calc(100vh - 64px - 32px); /* full height minus header & padding */
+      overflow:auto;
+    }
+    .nav{
+      display:flex; flex-direction:column; gap:8px;
+      margin-top:6px;
+    }
+    .nav a{
+      display:block;
+      text-decoration:none;
+      color:var(--sidebar-item);
+      padding:10px 12px;
+      border-radius:10px;
+      border:1px solid transparent;
+    }
+    .nav a:hover{
+      background:#fff; border-color:var(--border);
+    }
+    .nav a.active{
+      background: var(--sidebar-active);
+      color:#111827;
+      font-weight:600;
+      border-color: rgba(0,0,0,.08);
+    }
+    .section-title{
+      margin:8px 6px 6px;
+      color:var(--sidebar-muted);
+      font-size:12px; text-transform:uppercase; letter-spacing:.06em;
+    }
+
+    /* Content card */
+    .content{
+      background:var(--card-bg);
+      border:1px solid var(--border);
+      border-radius:12px;
+      box-shadow:var(--shadow);
+      padding:16px;
+      overflow:auto;
+    }
+
+    /* Flash messages */
+    .flash{
+      margin: 8px 0 12px;
+      padding: 10px 12px;
+      border-radius:10px;
+      border:1px solid #e5e7eb;
+      background:#f9fafb;
+      font-size:14px;
+    }
+    .flash.danger{ background:#fce8e8; border-color:#f7caca; color:#8b1d1d;}
+    .flash.success{ background:#ecfdf5; border-color:#bbf7d0; color:#166534;}
+    .flash.warning{ background:#fffbeb; border-color:#fde68a; color:#92400e;}
+  </style>
 </head>
-<body class="p-4">
+<body>
 
-{% if request.endpoint != 'login' %}
-<div class="d-flex justify-content-between px-4 py-2">
-    <a href="{{ url_for('main_menu') }}" class="btn btn-outline-secondary">Home</a>
-    <a href="{{ request.referrer or url_for('main_menu') }}" class="btn btn-outline-secondary">Back</a>
-</div>
-{% endif %}
+  {# This layout should NOT be used by the login page. All other pages extend it. #}
+  <div class="app">
 
-<div class="container mt-4">
-    {% block content %}{% endblock %}
-</div>
+    <!-- Header -->
+    <header class="header">
+      <!-- Optional logo: add later by uncommenting and placing file under /static/img/seal.png -->
+      <!-- <img src="{{ url_for('static', filename='img/seal.png') }}" alt="Seal" width="36" height="36" style="border-radius:50%;"> -->
+      <div class="brand">
+        <div>
+          University of Santo Tomas – Legazpi
+          <small>Laboratory and Instrumentation Department</small>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <div class="userbox">
+        {% if session.get('role') %}<span>{{ session.get('role')|replace('_',' ')|title }}</span>{% endif %}
+        <a class="logout" href="{{ url_for('logout') }}">Logout</a>
+      </div>
+    </header>
+
+    <!-- Sidebar + Content -->
+    <div class="main">
+      <aside class="sidebar">
+        <div class="section-title">Navigation</div>
+        <nav class="nav">
+          <a href="{{ url_for('main_menu') }}"
+             class="{% if request.endpoint == 'main_menu' %}active{% endif %}">Homepage</a>
+
+          <a href="{{ url_for('release_form') }}"
+             class="{% if request.endpoint == 'release_form' %}active{% endif %}">Equipment Release Form</a>
+
+          <a href="{{ url_for('chemical_release_form') }}"
+             class="{% if request.endpoint == 'chemical_release_form' %}active{% endif %}">Chemical Release Form</a>
+
+          <a href="{{ url_for('damage_form') }}"
+             class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
+
+          <a href="{{ url_for('view_inventory') }}"
+             class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
+
+          <a href="{{ url_for('borrowed_equipment') }}"
+             class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+
+          <a href="{{ url_for('view_submitted_forms') }}"
+             class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
+
+          {# Keep user management entry but it will only show when role is lid_head #}
+          {% if session.get('role') == 'lid_head' %}
+          <a href="{{ url_for('user_management') }}"
+             class="{% if request.endpoint == 'user_management' %}active{% endif %}">User Management</a>
+          {% endif %}
+        </nav>
+      </aside>
+
+      <section class="content">
+        {# Flash messages area #}
+        {% with messages = get_flashed_messages(with_categories=True) %}
+          {% if messages %}
+            {% for cat, msg in messages %}
+              <div class="flash {{ cat }}">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </section>
+    </div>
+  </div>
 
 </body>
 </html>

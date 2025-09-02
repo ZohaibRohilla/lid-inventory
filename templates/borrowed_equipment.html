@@ -1,34 +1,65 @@
 {% extends 'base.html' %}
-
 {% block title %}Borrowed Equipment{% endblock %}
 
 {% block content %}
-<h2 class="mb-4 text-center">Borrowed Equipment</h2>
+<style>
+  .borrow h2{ margin:6px 0 14px; }
+  .table-wrap{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
+  }
+  table{ width:100%; border-collapse:collapse; }
+  thead th{
+    text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
+  }
+  tbody td{
+    padding:10px 12px; border-top:1px solid #f1f5f9;
+    vertical-align:top;
+  }
+  tbody tr:hover{ background:#f9fafb; }
+  .btn{
+    display:inline-block; padding:6px 12px; border-radius:10px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:13px; cursor:pointer;
+  }
+  .btn-success{
+    background:#22c55e; color:#fff; border-color:transparent;
+    box-shadow:0 4px 10px rgba(34,197,94,.25);
+  }
+  .btn-success:active{ transform:translateY(1px); }
+  .muted{ color:#6b7280; font-size:14px; }
+</style>
 
-<table class="table table-bordered">
-    <thead>
-    <tr>
-        <th>ID</th>
-        <th>Equipment</th>
-        <th>Borrowed By</th>
-        <th>Checked Out At</th>
-        <th>Action</th>
-    </tr>
-    </thead>
-    <tbody>
-    {% for item in items %}
-    <tr>
-        <td>{{ item.id }}</td>
-        <td>{{ item.name }}</td>
-        <td>{{ item.checked_out_by }}</td>
-        <td>{{ item.checked_out_at }}</td>
-        <td>
-            <a href="{{ url_for('return_item', item_id=item.id) }}"
-               class="btn btn-success btn-sm">Return</a>
-        </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
+<div class="borrow">
+  <h2>Borrowed Equipment</h2>
 
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Equipment</th>
+          <th>Borrowed By</th>
+          <th>Checked Out At</th>
+          <th style="width:120px;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>{{ item.id }}</td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.checked_out_by }}</td>
+          <td>{{ item.checked_out_at.strftime('%Y-%m-%d %H:%M') if item.checked_out_at else '' }}</td>
+          <td>
+            <a href="{{ url_for('return_item', item_id=item.id) }}" class="btn btn-success">Return</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="muted">No borrowed equipment found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

@@ -2,27 +2,126 @@
 {% block title %}Damaged Materials Form{% endblock %}
 
 {% block content %}
-<h2>Damaged Laboratory Materials and Equipment Form</h2>
-<form method="POST" class="p-3">
-    <h5 class="mt-4">Personal Info</h5>
-    <input name="name" class="form-control mb-2" placeholder="Name" required>
-    <input name="date" type="date" class="form-control mb-2" placeholder="Date" required>
-    <input name="contact_no" type="tel" pattern="[0-9]{10,15}" class="form-control mb-2" placeholder="Contact No." required>
-    <input name="student_no" class="form-control mb-2" placeholder="Student/Employee No." required>
-    <input name="subject_course" class="form-control mb-2" placeholder="Subject/Course" required>
-    <input name="year_program" class="form-control mb-2" placeholder="Year and Program" required>
-    <input name="semester" class="form-control mb-2" placeholder="Semester Taken">
-    <input name="school_year" class="form-control mb-2" placeholder="School Year">
+<style>
+  /* Match look of Equipment / Chemical forms */
+  .damage h2{ margin:6px 0 14px; }
+  .section-title{ margin:18px 0 8px; font-weight:600; }
+  .grid{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px; }
+  .grid.two{ grid-template-columns: 1fr 1fr; }
+  .grid.one{ grid-template-columns: 1fr; }
 
-    <h5 class="mt-4">Item Details</h5>
-    <input name="qty" type="number" min="1" class="form-control mb-2" placeholder="Quantity" required>
-    <input name="material_name" class="form-control mb-2" placeholder="Name of Material/Equipment" required>
-    <input name="specification" class="form-control mb-2" placeholder="Specification">
-    <input name="verified_by" class="form-control mb-2" placeholder="Verified by (Technician)">
-    <input name="price" type="number" min="0" step="0.01" class="form-control mb-2" placeholder="Price of Item (Property Section)" required>
-    <input name="action_taken" class="form-control mb-2" placeholder="Action Taken (Accounting)">
+  .field label{
+    display:block; font-size:14px; margin:8px 0 6px; color:#374151;
+  }
+  .input, .textarea{
+    width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:15px;
+    outline:none; transition:border-color .15s, box-shadow .15s; background:#fff;
+  }
+  .textarea{ min-height:100px; resize:vertical; }
+  .input:focus, .textarea:focus{
+    border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15);
+  }
 
-    <button type="submit" class="btn btn-primary mt-3">Submit</button>
-    <a href="/" class="btn btn-secondary mt-3">Back to Main Menu</a>
-</form>
+  .actions{ margin-top:16px; display:flex; gap:8px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
+  .btn-primary:active{ transform:translateY(1px); }
+  .btn-secondary{ background:#fff; color:#111827; }
+
+  @media (max-width:980px){
+    .grid, .grid.two{ grid-template-columns:1fr; }
+  }
+</style>
+
+<div class="damage">
+  <h2>Damaged Laboratory Materials and Equipment Form</h2>
+
+  <form method="POST" action="{{ url_for('damage_form') }}">
+    <!-- Personal Info -->
+    <div class="section-title">Personal Info</div>
+    <div class="grid two">
+      <div class="field">
+        <label>Name</label>
+        <input class="input" name="name" required placeholder="Full name">
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input class="input" type="date" name="date" required>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label>Contact No.</label>
+        <input class="input" type="tel" pattern="[0-9]{10,15}" name="contact_no" required placeholder="e.g., 09171234567">
+      </div>
+      <div class="field">
+        <label>Student/Employee No.</label>
+        <input class="input" name="student_no" required placeholder="ID number">
+      </div>
+      <div class="field">
+        <label>Subject/Course</label>
+        <input class="input" name="subject_course" required placeholder="Subject/Course">
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="field">
+        <label>Year and Program</label>
+        <input class="input" name="year_program" required placeholder="e.g., 3rd Year BS Biology">
+      </div>
+      <div class="field">
+        <label>Semester Taken</label>
+        <input class="input" name="semester" placeholder="e.g., 1st Sem">
+      </div>
+      <div class="field">
+        <label>School Year</label>
+        <input class="input" name="school_year" placeholder="e.g., 2025–2026">
+      </div>
+    </div>
+
+    <!-- Item Details -->
+    <div class="section-title">Item Details</div>
+    <div class="grid">
+      <div class="field">
+        <label>Quantity</label>
+        <input class="input" type="number" name="qty" min="1" required placeholder="Qty">
+      </div>
+      <div class="field">
+        <label>Name of Material/Equipment</label>
+        <input class="input" name="material_name" required placeholder="e.g., Microscope">
+      </div>
+      <div class="field">
+        <label>Specification</label>
+        <input class="input" name="specification" placeholder="e.g., 40x/100x objectives">
+      </div>
+    </div>
+
+    <div class="grid two">
+      <div class="field">
+        <label>Verified by (Technician)</label>
+        <input class="input" name="verified_by" placeholder="Technician name">
+      </div>
+      <div class="field">
+        <label>Price of Item (Property Section)</label>
+        <input class="input" type="number" name="price" min="0" step="0.01" required placeholder="e.g., 1500.00">
+      </div>
+    </div>
+
+    <div class="grid one">
+      <div class="field">
+        <label>Action Taken (Accounting)</label>
+        <textarea class="textarea" name="action_taken" placeholder="Replacement/repair/charge details"></textarea>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" type="submit">Submit</button>
+      <a class="btn btn-secondary" href="{{ url_for('main_menu') }}">Back to Main Menu</a>
+    </div>
+  </form>
+</div>
 {% endblock %}

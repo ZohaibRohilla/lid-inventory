@@ -1,27 +1,167 @@
-{% extends 'base.html' %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login</title>
 
-{% block title %}Login{% endblock %}
+  <!-- Inline styles so no external CSS is required for the presentation -->
+  <style>
+    :root{
+      --card-width: 420px;
+      --radius: 14px;
+      --shadow: 0 20px 40px rgba(0,0,0,.12);
+      --blue: #1677ff;          /* login button color */
+      --blue-pressed: #0f66e6;
+      --text: #1f2328;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --error-bg: #fce8e8;
+      --error-text: #8b1d1d;
+    }
 
-{% block content %}
-<div class="container mt-5" style="max-width: 400px;">
-    <h2 class="mb-4 text-center">Login</h2>
+    /* Page */
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color: var(--text);
+      background: #ffffff;
+      /* Optional: when you add the campus line-art later, put it into /static/img/bg.png and uncomment below */
+      /* background: url('{{ url_for("static", filename="img/bg.png") }}') center/cover no-repeat fixed; */
+    }
 
-    {% if error %}
-    <div class="alert alert-danger">{{ error }}</div>
-    {% endif %}
+    /* Centering wrapper */
+    .wrap{
+      min-height:100%;
+      display:grid;
+      place-items:center;
+      padding: 32px 16px;
+      background:
+        /* subtle white-to-transparent overlay so text stays readable over future bg image */
+        linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,.92) 100%);
+    }
 
-    <form method="POST" action="{{ url_for('login') }}">
-        <div class="mb-3">
-            <label for="username" class="form-label">Username</label>
-            <input type="text" class="form-control" name="username" id="username" required>
-        </div>
+    /* Card */
+    .card{
+      width: min(100%, var(--card-width));
+      background:#fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 28px 28px 24px;
+      backdrop-filter: blur(2px);
+    }
 
-        <div class="mb-3">
-            <label for="password" class="form-label">Password</label>
-            <input type="password" class="form-control" name="password" id="password" required>
-        </div>
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      margin-bottom: 6px;
+      justify-content: center;
+      text-align:center;
+    }
+    .brand .title{
+      font-weight: 600;
+      line-height:1.25;
+    }
+    .subtitle{
+      margin-top:4px;
+      color: var(--muted);
+      font-size: 14px;
+      text-align:center;
+    }
 
-        <button type="submit" class="btn btn-primary w-100">Log In</button>
-    </form>
-</div>
-{% endblock %}
+    /* Form */
+    form{margin-top:18px;}
+    label{
+      display:block;
+      font-size: 14px;
+      margin: 12px 0 6px;
+    }
+    input[type="text"], input[type="password"]{
+      width:100%;
+      box-sizing:border-box;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+      background: #fff;
+    }
+    input[type="text"]:focus, input[type="password"]:focus{
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(22,119,255,.15);
+    }
+
+    .btn{
+      display:block;
+      width:100%;
+      margin-top:18px;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--blue);
+      color:#fff;
+      font-weight:600;
+      font-size: 15px;
+      cursor:pointer;
+      transition: transform .05s ease, background .15s ease, box-shadow .15s ease;
+      box-shadow: 0 8px 20px rgba(22,119,255,.25);
+    }
+    .btn:active{ transform: translateY(1px); background: var(--blue-pressed); }
+
+    /* Error alert from backend */
+    .alert{
+      margin: 6px 0 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--error-bg);
+      color: var(--error-text);
+      border: 1px solid #f5c2c2;
+      font-size: 14px;
+    }
+
+    /* Tiny footer note (optional) */
+    .foot{
+      text-align:center;
+      margin-top:12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="wrap">
+    <div class="card">
+      <!-- Logo placeholder; add your seal later by uncommenting the img and placing it under /static/img/seal.png -->
+      <div class="brand">
+        <!-- <img src="{{ url_for('static', filename='img/seal.png') }}" alt="Seal" width="40" height="40" style="border-radius:999px;"> -->
+        <div class="title">University of Santo Tomas – Legazpi</div>
+      </div>
+      <div class="subtitle">LID Inventory Management System</div>
+
+      {% if error %}
+        <div class="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('login') }}">
+        <label for="username">Username:</label>
+        <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+
+        <label for="password">Password:</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+        <button class="btn" type="submit">Login</button>
+      </form>
+
+      <div class="foot">
+        <!-- Optional helper text -->
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

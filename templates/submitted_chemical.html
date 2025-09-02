@@ -1,34 +1,94 @@
 {% extends 'base.html' %}
-
 {% block title %}Submitted Chemical Release Forms{% endblock %}
 
 {% block content %}
-<h2 class="mb-4 text-center">Submitted Chemical Release Forms</h2>
+<style>
+  .submitted h2{ margin:6px 0 14px; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;
+  }
+  .crumbs{ font-size:14px; }
+  .crumbs a{ color:#1677ff; text-decoration:none; }
+  .crumbs a:hover{ text-decoration:underline; }
 
-<table class="table table-bordered">
-    <thead>
-    <tr>
-        <th>ID</th>
-        <th>Program</th>
-        <th>Course Code</th>
-        <th>Chemical Name</th>
-        <th>Volume Needed</th>
-        <th>Instructor</th>
-    </tr>
-    </thead>
-    <tbody>
-    {% for form in forms %}
-    <tr>
-        <td>{{ form.id }}</td>
-        <td>{{ form.program }}</td>
-        <td>{{ form.course_code }}</td>
-        <td>{{ form.chemical_name }}</td>
-        <td>{{ form.volume_needed }}</td>
-        <td>{{ form.instructor }}</td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
+  .filters{ display:flex; gap:10px; }
+  .input{
+    padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; background:#fff; font-size:14px;
+    outline:none; width:320px;
+  }
+  .input:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
 
-<a href="/export-chemical-csv" class="btn btn-success mt-4">Export to CSV</a>
+  .table-wrap{ background:#fff; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden; }
+  table{ width:100%; border-collapse:collapse; }
+  thead th{
+    text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
+  }
+  tbody td{
+    padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top;
+  }
+  tbody tr:hover{ background:#f9fafb; }
+  .muted{ color:#6b7280; }
+
+  .actions{ display:flex; justify-content:flex-end; margin-top:12px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .btn-success{ background:#22c55e; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(34,197,94,.25); }
+  .btn-success:active{ transform:translateY(1px); }
+
+  @media (max-width:980px){
+    .filters{ flex-wrap:wrap; }
+    .input{ width:100%; }
+  }
+</style>
+
+<div class="submitted">
+  <div class="topbar">
+    <h2>Submitted Chemical Release Forms</h2>
+    <div class="crumbs">
+      <a href="{{ url_for('view_submitted_forms') }}">View Submitted Forms</a> / Chemical
+    </div>
+  </div>
+
+  <!-- Visual search only, for presentation parity -->
+  <div class="filters">
+    <input class="input" placeholder="Search by ID, program, course code, chemical, instructor..." aria-label="Search" />
+  </div>
+
+  <div class="table-wrap" style="margin-top:10px;">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Program</th>
+          <th>Course Code</th>
+          <th>Chemical Name</th>
+          <th>Volume Needed</th>
+          <th>Instructor</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for form in forms %}
+        <tr>
+          <td>{{ form.id }}</td>
+          <td>{{ form.program }}</td>
+          <td>{{ form.course_code }}</td>
+          <td>{{ form.chemical_name }}</td>
+          <td>{{ form.volume_needed }}</td>
+          <td>{{ form.instructor }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="muted">No forms available yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="actions">
+    <a class="btn btn-success" href="{{ url_for('export_chemical_csv') }}">Export to CSV</a>
+  </div>
+</div>
 {% endblock %}

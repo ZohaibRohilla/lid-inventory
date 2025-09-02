@@ -1,40 +1,53 @@
 {% extends 'base.html' %}
-
 {% block title %}Main Menu{% endblock %}
 
 {% block content %}
-<h1 class="mb-4 text-center">Lab Inventory System</h1>
+<style>
+  /* Scoped to this page */
+  .dash h2{ margin:6px 0 14px; }
+  .panel{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+    padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .notif-list{ display:flex; flex-direction:column; gap:8px; margin-top:8px; }
 
-<!-- Alerts Section -->
-{% if overdue_alerts or low_stock_alerts %}
-<div class="container mb-4">
-    {% for alert in overdue_alerts %}
-    <div class="alert alert-danger" role="alert">
-        {{ alert }}
+  .pill{
+    padding:10px 12px; border-radius:10px; font-weight:600;
+    border:1px solid transparent;
+  }
+  .pill-danger{
+    background:#f87171;        /* red-400 */
+    color:#1f2937;              /* dark text like the mock */
+    border-color:#f87171;
+  }
+  .pill-warning{
+    background:#facc15;        /* amber-400 */
+    color:#1f2937;
+    border-color:#facc15;
+  }
+
+  .empty{
+    color:#6b7280; font-size:14px; padding:8px 2px;
+  }
+</style>
+
+<div class="dash">
+  <div class="panel">
+    <h2>Notifications</h2>
+
+    <div class="notif-list">
+      {% for alert in overdue_alerts %}
+        <div class="pill pill-danger">{{ alert }}</div>
+      {% endfor %}
+
+      {% for alert in low_stock_alerts %}
+        <div class="pill pill-warning">{{ alert }}</div>
+      {% endfor %}
+
+      {% if not overdue_alerts and not low_stock_alerts %}
+        <div class="empty">All clear — no alerts right now.</div>
+      {% endif %}
     </div>
-    {% endfor %}
-
-    {% for alert in low_stock_alerts %}
-    <div class="alert alert-warning" role="alert">
-        {{ alert }}
-    </div>
-    {% endfor %}
-</div>
-{% endif %}
-
-<!-- Main Buttons -->
-<div class="d-grid gap-3 col-6 mx-auto">
-    <a href="/release-form" class="btn btn-outline-primary btn-lg">Equipment Release Form</a>
-    <a href="/chemical-release-form" class="btn btn-outline-success btn-lg">Chemical Release Form</a>
-    <a href="/damage-form" class="btn btn-outline-danger btn-lg">Damaged Materials Form</a>
-    <a href="/inventory" class="btn btn-outline-dark btn-lg">View Equipment Inventory</a>
-    <a href="/view-submitted-forms" class="btn btn-outline-warning btn-lg">View Submitted Forms</a>
-    <a href="/borrowed-equipment" class="btn btn-outline-primary btn-lg">Borrowed Equipment</a>
-
-    {% if role == 'lid_head' %}
-    <a href="/user-management" class="btn btn-outline-info btn-lg">User Management</a>
-    {% endif %}
-
-    <a href="/logout" class="btn btn-outline-secondary btn-lg">Log Out</a>
+  </div>
 </div>
 {% endblock %}

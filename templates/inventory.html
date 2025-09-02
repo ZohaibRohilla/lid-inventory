@@ -1,32 +1,80 @@
 {% extends 'base.html' %}
-
-{% block title %}Lab Equipment Inventory{% endblock %}
+{% block title %}View Equipment Inventory{% endblock %}
 
 {% block content %}
-<h2>Lab Equipment Inventory</h2>
+<style>
+  /* Scoped to this template */
+  .inv h2{ margin:6px 0 14px; }
+  .toolbar{ display:flex; justify-content:flex-end; margin-bottom:10px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
+  .btn-primary:active{ transform:translateY(1px); }
 
-<a href="/inventory/add" class="btn btn-primary mb-3">Add Item</a>
+  .table-wrap{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
+  }
+  table{ width:100%; border-collapse:collapse; }
+  thead th{
+    text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
+  }
+  tbody td{
+    padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top;
+  }
+  tbody tr:hover{ background:#f9fafb; }
+  .badge{
+    display:inline-block; padding:4px 8px; border-radius:999px; border:1px solid #e5e7eb; font-size:12px;
+    background:#fff;
+  }
+  .muted{ color:#6b7280; }
+</style>
 
-<table class="table table-bordered table-dark table-hover">
-    <thead>
-    <tr>
-        <th>Name</th>
-        <th>Stock</th>
-        <th>Description</th>
-        <th>Actions</th>
-    </tr>
-    </thead>
-    <tbody>
-    {% for item in items %}
-    <tr>
-        <td>{{ item.name }}</td>
-        <td>{{ item.stock }}</td>
-        <td>{{ item.description }}</td>
-        <td>
-            <a href="/inventory/edit/{{ item.id }}" class="btn btn-sm btn-outline-secondary">Edit</a>
-        </td>
-    </tr>
-    {% endfor %}
-    </tbody>
-</table>
+<div class="inv">
+  <h2>Damaged Laboratory Materials and Equipment Form</h2>
+
+  <div class="toolbar">
+    <a class="btn btn-primary" href="{{ url_for('add_lab_item') }}">Add Item</a>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Stock</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th style="width:120px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>{{ item.name }}</td>
+          <td>{{ item.stock }}</td>
+          <td class="muted">{{ item.description or '—' }}</td>
+          <td>
+            {% if item.stock|int <= 0 %}
+              <span class="badge">Out of Stock</span>
+            {% elif item.stock|int < 3 %}
+              <span class="badge">Low</span>
+            {% else %}
+              <span class="badge">OK</span>
+            {% endif %}
+          </td>
+          <td>
+            <a class="btn" href="{{ url_for('edit_lab_item', item_id=item.id) }}">Edit</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="muted">No inventory items yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
