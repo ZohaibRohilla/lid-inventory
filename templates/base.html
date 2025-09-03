@@ -41,6 +41,13 @@
       gap:14px;
       border-bottom:1px solid rgba(0,0,0,.06);
     }
+    .logo{
+      width:40px;
+      height:40px;
+      border-radius:50%;
+      object-fit:cover;
+      box-shadow:0 0 0 2px rgba(255,255,255,.7);
+    }
     .brand{
       display:flex;
       align-items:center;
@@ -142,8 +149,7 @@
 
     <!-- Header -->
     <header class="header">
-      <!-- Optional logo: add later by uncommenting and placing file under /static/img/seal.png -->
-      <!-- <img src="{{ url_for('static', filename='img/seal.png') }}" alt="Seal" width="36" height="36" style="border-radius:50%;"> -->
+      <img class="logo" src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi Seal">
       <div class="brand">
         <div>
           University of Santo Tomas – Legazpi
@@ -183,7 +189,6 @@
           <a href="{{ url_for('view_submitted_forms') }}"
              class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
 
-          {# Keep user management entry but it will only show when role is lid_head #}
           {% if session.get('role') == 'lid_head' %}
           <a href="{{ url_for('user_management') }}"
              class="{% if request.endpoint == 'user_management' %}active{% endif %}">User Management</a>
@@ -192,7 +197,6 @@
       </aside>
 
       <section class="content">
-        {# Flash messages area #}
         {% with messages = get_flashed_messages(with_categories=True) %}
           {% if messages %}
             {% for cat, msg in messages %}
