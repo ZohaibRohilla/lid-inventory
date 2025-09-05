@@ -25,7 +25,6 @@
       background:#ffffff;
     }
 
-    /* App layout (no sidebar on login, but login shouldn't extend this file) */
     .app{
       display:grid;
       grid-template-rows: 64px 1fr;
@@ -74,7 +73,7 @@
     }
     .logout:hover{background:#f9fafb}
 
-    /* Main area: sidebar + content */
+    /* Main area */
     .main{
       display:grid;
       grid-template-columns: 240px 1fr;
@@ -88,7 +87,7 @@
       border:1px solid var(--border);
       border-radius:12px;
       padding:12px;
-      height: calc(100vh - 64px - 32px); /* full height minus header & padding */
+      height: calc(100vh - 64px - 32px);
       overflow:auto;
     }
     .nav{
@@ -118,7 +117,7 @@
       font-size:12px; text-transform:uppercase; letter-spacing:.06em;
     }
 
-    /* Content card */
+    /* Content */
     .content{
       background:var(--card-bg);
       border:1px solid var(--border);
@@ -144,7 +143,6 @@
 </head>
 <body>
 
-  {# This layout should NOT be used by the login page. All other pages extend it. #}
   <div class="app">
 
     <!-- Header -->
@@ -158,7 +156,10 @@
       </div>
       <div class="spacer"></div>
       <div class="userbox">
-        {% if session.get('role') %}<span>{{ session.get('role')|replace('_',' ')|title }}</span>{% endif %}
+        {% set r = (session.get('role') or '') %}
+        {% if r == 'lid_head' %}{% set r = 'admin' %}{% endif %}
+        {% if r == 'lab_staff' %}{% set r = 'staff' %}{% endif %}
+        {% if r %}<span>{{ r|replace('_',' ')|title }}</span>{% endif %}
         <a class="logout" href="{{ url_for('logout') }}">Logout</a>
       </div>
     </header>
@@ -168,30 +169,38 @@
       <aside class="sidebar">
         <div class="section-title">Navigation</div>
         <nav class="nav">
+          <!-- Homepage: everyone -->
           <a href="{{ url_for('main_menu') }}"
              class="{% if request.endpoint == 'main_menu' %}active{% endif %}">Homepage</a>
 
-          <a href="{{ url_for('release_form') }}"
-             class="{% if request.endpoint == 'release_form' %}active{% endif %}">Equipment Release Form</a>
+          {# FACULTY: request forms only #}
+          {% if session.get('role') == 'faculty' %}
+            <a href="{{ url_for('release_form') }}"
+               class="{% if request.endpoint == 'release_form' %}active{% endif %}">Equipment Release Form</a>
+            <a href="{{ url_for('chemical_release_form') }}"
+               class="{% if request.endpoint == 'chemical_release_form' %}active{% endif %}">Chemical Release Form</a>
+          {% endif %}
 
-          <a href="{{ url_for('chemical_release_form') }}"
-             class="{% if request.endpoint == 'chemical_release_form' %}active{% endif %}">Chemical Release Form</a>
+          {# STAFF: inventory + borrowed + damage form #}
+          {% if session.get('role') == 'staff' %}
+            <a href="{{ url_for('view_inventory') }}"
+               class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
+            <a href="{{ url_for('borrowed_equipment') }}"
+               class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+            <a href="{{ url_for('damage_form') }}"
+               class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
+          {% endif %}
 
-          <a href="{{ url_for('damage_form') }}"
-             class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
-
-          <a href="{{ url_for('view_inventory') }}"
-             class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
-
-          <a href="{{ url_for('borrowed_equipment') }}"
-             class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
-
-          <a href="{{ url_for('view_submitted_forms') }}"
-             class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
-
-          {% if session.get('role') == 'lid_head' %}
-          <a href="{{ url_for('user_management') }}"
-             class="{% if request.endpoint == 'user_management' %}active{% endif %}">User Management</a>
+          {# ADMIN: inventory + borrowed + reports #}
+          {% if session.get('role') == 'admin' %}
+            <a href="{{ url_for('view_inventory') }}"
+               class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
+            <a href="{{ url_for('borrowed_equipment') }}"
+               class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+            <a href="{{ url_for('view_submitted_forms') }}"
+               class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
+            <a href="{{ url_for('user_management') }}"
+               class="{% if request.endpoint == 'user_management' %}active{% endif %}">User Management</a>
           {% endif %}
         </nav>
       </aside>

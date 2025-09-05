@@ -3,7 +3,6 @@ from models import db, Equipment, ReleaseForm, LabItem, DamageForm, ChemicalForm
 from rules import check_overdue_items, check_low_stock
 from datetime import datetime
 from functools import wraps
-import csv
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
@@ -15,7 +14,7 @@ with app.app_context():
     db.create_all()
 
 # -------------------------
-# Login Required Decorator
+# Auth & Role Guards
 # -------------------------
 def login_required(f):
     @wraps(f)
@@ -24,6 +23,32 @@ def login_required(f):
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated_function
+
+def role_required(roles):
+    """
+    Ensure the logged-in user has one of the allowed roles.
+    Accepts roles like: ['admin'], ['staff','admin'], ['faculty'], etc.
+    Also maps any legacy roles (lid_head -> admin, lab_staff -> staff).
+    """
+    def wrapper(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            if 'user_id' not in session:
+                return redirect(url_for('login'))
+            user_role = session.get('role')
+
+            # Map legacy roles if any old data/users exist
+            if user_role == 'lid_head':
+                user_role = 'admin'
+            if user_role == 'lab_staff':
+                user_role = 'staff'
+
+            if user_role not in roles:
+                flash("You do not have permission to access that page.", "danger")
+                return redirect(url_for('main_menu'))
+            return f(*args, **kwargs)
+        return decorated
+    return wrapper
 
 # -------------------------
 # Routes
@@ -54,10 +79,17 @@ def main_menu():
         low_stock_alerts=low_stock_alerts
     )
 
+# -------------------------
+# Auth: Login / Logout / Register
+# -------------------------
 @app.route('/login', methods=['GET', 'POST'])
 def login():
+    # If already logged in, go to main menu
+    if session.get('user_id'):
+        return redirect(url_for('main_menu'))
+
     if request.method == 'POST':
-        username = request.form['username']
+        username = request.form['username'].strip()
         password = request.form['password']
         user = User.query.filter_by(username=username).first()
         if user and user.check_password(password):
@@ -67,6 +99,42 @@ def login():
         return render_template('login.html', error='Invalid username or password')
     return render_template('login.html')
 
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    # Public: Faculty self-registers; role auto = 'faculty'
+    if session.get('user_id'):
+        return redirect(url_for('main_menu'))
+
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        username = request.form.get('username', '').strip()
+        faculty_number = request.form.get('faculty_number', '').strip()
+        password = request.form.get('password', '')
+
+        # Basic validation
+        if not email or not username or not password:
+            flash("Email, Username, and Password are required.", "danger")
+            return render_template('register.html')
+
+        if User.query.filter_by(username=username).first():
+            flash("Username already taken.", "danger")
+            return render_template('register.html')
+
+        if User.query.filter_by(email=email).first():
+            flash("Email already registered.", "danger")
+            return render_template('register.html')
+
+        # Create user as FACULTY by default (safe)
+        user = User(username=username, email=email, faculty_number=faculty_number, role='faculty')
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+
+        flash("Registration successful. You can now log in.", "success")
+        return redirect(url_for('login'))
+
+    return render_template('register.html')
+
 @app.route('/logout')
 def logout():
     session.pop('user_id', None)
@@ -74,10 +142,11 @@ def logout():
     return redirect(url_for('login'))
 
 # -------------------------
-# Quick checkout (Equipment)
+# Quick checkout (Equipment)  -> staff/admin
 # -------------------------
 @app.route('/add', methods=['GET', 'POST'])
 @login_required
+@role_required(['staff', 'admin'])
 def add_item():
     if request.method == 'POST':
         name = request.form['name'].strip()
@@ -100,10 +169,11 @@ def add_item():
     return render_template('add_item.html')
 
 # -------------------------
-# Return & Delete
+# Return & Delete          -> staff/admin
 # -------------------------
 @app.route('/return/<int:item_id>')
 @login_required
+@role_required(['staff', 'admin'])
 def return_item(item_id):
     item = Equipment.query.get_or_404(item_id)
     if not item.is_returned:
@@ -121,6 +191,7 @@ def return_item(item_id):
 
 @app.route('/delete/<int:item_id>')
 @login_required
+@role_required(['staff', 'admin'])
 def delete_item(item_id):
     item = Equipment.query.get_or_404(item_id)
     db.session.delete(item)
@@ -128,10 +199,11 @@ def delete_item(item_id):
     return redirect('/main')
 
 # -------------------------
-# Release Form (creates multiple Equipment rows if qty > 1)
+# Release Form (faculty creates requests) -> faculty only (you may allow staff/admin for demos)
 # -------------------------
 @app.route('/release-form', methods=['GET', 'POST'])
 @login_required
+@role_required(['faculty'])
 def release_form():
     if request.method == 'POST':
         if not request.form['program'] or not request.form['course'] or not request.form['equipment']:
@@ -197,16 +269,18 @@ def release_form():
     return render_template('release_form.html')
 
 # -------------------------
-# Inventory (LabItem)
+# Inventory (LabItem)      -> staff/admin (view & edit)
 # -------------------------
 @app.route('/inventory')
 @login_required
+@role_required(['staff', 'admin'])
 def view_inventory():
     items = LabItem.query.all()
     return render_template('inventory.html', items=items)
 
 @app.route('/inventory/add', methods=['GET', 'POST'])
 @login_required
+@role_required(['staff', 'admin'])
 def add_lab_item():
     if request.method == 'POST':
         name = request.form['name'].strip()
@@ -225,6 +299,7 @@ def add_lab_item():
 
 @app.route('/inventory/edit/<int:item_id>', methods=['GET', 'POST'])
 @login_required
+@role_required(['staff', 'admin'])
 def edit_lab_item(item_id):
     item = LabItem.query.get_or_404(item_id)
     if request.method == 'POST':
@@ -244,10 +319,11 @@ def edit_lab_item(item_id):
     return render_template('inventory_form.html', mode='Edit', item=item)
 
 # -------------------------
-# Chemical Release Form
+# Chemical Release Form    -> faculty only (you may allow staff/admin for demos)
 # -------------------------
 @app.route('/chemical-release-form', methods=['GET', 'POST'])
 @login_required
+@role_required(['faculty'])
 def chemical_release_form():
     if request.method == 'POST':
         if not request.form['program'] or not request.form['course_code'] or not request.form['chemical_name']:
@@ -290,10 +366,14 @@ def chemical_release_form():
     return render_template('chemical_form.html')
 
 # -------------------------
-# Damage Form
+# Damage Form              -> staff/admin (internal use)
+# -------------------------
+# -------------------------
+# Damage Form              -> staff only (admin should NOT see/use this)
 # -------------------------
 @app.route('/damage-form', methods=['GET', 'POST'])
 @login_required
+@role_required(['staff'])  # <-- staff only
 def damage_form():
     if request.method == 'POST':
         if not request.form['name'] or not request.form['material_name']:
@@ -325,37 +405,43 @@ def damage_form():
         return redirect('/main')
     return render_template('damage_form.html')
 
+
 # -------------------------
-# View Submitted Forms
+# View Submitted Forms     -> admin only (per summary)
 # -------------------------
 @app.route('/view-submitted-forms')
 @login_required
+@role_required(['admin'])
 def view_submitted_forms():
     return render_template('view_submitted_forms.html')
 
 @app.route('/view-equipment-forms')
 @login_required
+@role_required(['admin'])
 def view_equipment_forms():
     forms = ReleaseForm.query.all()
     return render_template('submitted_equipment.html', forms=forms)
 
 @app.route('/view-chemical-forms')
 @login_required
+@role_required(['admin'])
 def view_chemical_forms():
     forms = ChemicalForm.query.all()
     return render_template('submitted_chemical.html', forms=forms)
 
 @app.route('/view-damage-forms')
 @login_required
+@role_required(['admin'])
 def view_damage_forms():
     forms = DamageForm.query.all()
     return render_template('submitted_damage.html', forms=forms)
 
 # -------------------------
-# CSV Export
+# CSV Export               -> admin only
 # -------------------------
 @app.route('/export-equipment-csv')
 @login_required
+@role_required(['admin'])
 def export_equipment_csv():
     forms = ReleaseForm.query.all()
     csv_data = [["ID", "Program", "Course", "Equipment", "Qty", "Date Needed", "Instructor"]]
@@ -367,6 +453,7 @@ def export_equipment_csv():
 
 @app.route('/export-damage-csv')
 @login_required
+@role_required(['admin'])
 def export_damage_csv():
     forms = DamageForm.query.all()
     csv_data = [["ID", "Name", "Material", "Specification", "Price", "Action Taken"]]
@@ -378,6 +465,7 @@ def export_damage_csv():
 
 @app.route('/export-chemical-csv')
 @login_required
+@role_required(['admin'])
 def export_chemical_csv():
     forms = ChemicalForm.query.all()
     csv_data = [["ID", "Program", "Course Code", "Chemical Name", "Volume Needed", "Instructor"]]
@@ -388,21 +476,21 @@ def export_chemical_csv():
                     headers={"Content-Disposition": "attachment;filename=chemical_forms.csv"})
 
 # -------------------------
-# User Management (LID Head only)
+# User Management          -> admin only
 # -------------------------
 @app.route('/user-management')
 @login_required
+@role_required(['admin'])
 def user_management():
-    if session.get('role') != 'lid_head':
-        return redirect(url_for('main_menu'))
     users = User.query.all()
     return render_template('user_management.html', users=users)
 
 # -------------------------
-# Borrowed equipment list
+# Borrowed equipment list  -> staff/admin
 # -------------------------
 @app.route('/borrowed-equipment')
 @login_required
+@role_required(['staff', 'admin'])
 def borrowed_equipment():
     items = Equipment.query.filter_by(is_returned=False).all()
     return render_template('borrowed_equipment.html', items=items)

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Register</title>
+
+  <style>
+    :root{
+      --card-w: 560px;
+      --radius: 16px;
+      --blue: #1677ff;
+      --blue-pressed:#0f66e6;
+      --text:#1f2328; --muted:#6b7280; --border:#e5e7eb;
+      --gold: 255, 184, 28;            /* gold wash */
+      --bg-x: 70%;                     /* match login bg position */
+    }
+
+    html,body{height:100%;}
+    body{ margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; color:var(--text); }
+
+    /* Background + overlays (same as login) */
+    .bg{
+      position:fixed; inset:0;
+      background-image: url('{{ url_for("static", filename="img/login_bg.jpg") }}');
+      background-repeat: no-repeat;
+      background-size: cover;
+      background-position: var(--bg-x) center;
+      filter: saturate(1.35) contrast(1.15) brightness(1.05);
+      z-index:-2;
+    }
+    .bg::after{
+      content:""; position:absolute; inset:0;
+      background: linear-gradient(rgba(var(--gold), .30), rgba(var(--gold), .30));
+      mix-blend-mode:multiply; opacity:.95;
+    }
+    .veil{
+      position:fixed; inset:0;
+      background: radial-gradient(90% 60% at 60% 45%,
+        rgba(255,255,255,.88) 0%,
+        rgba(255,255,255,.85) 45%,
+        rgba(255,255,255,.70) 70%,
+        rgba(255,255,255,.55) 100%);
+      z-index:-1;
+    }
+
+    .center{ min-height:100vh; display:grid; place-items:center; padding:40px 16px; }
+
+    .card-wrap{ position:relative; width:min(100%, var(--card-w)); }
+    .card-wrap::before{
+      content:""; position:absolute; inset:-28px -24px -36px -24px;
+      background: rgba(255,255,255,.55);
+      filter: blur(24px);
+      border-radius: 28px; z-index:0;
+    }
+
+    .card{
+      position:relative; z-index:1;
+      background: rgba(255,255,255,.78);
+      border: 1px solid rgba(229,231,235,.8);
+      border-radius: var(--radius);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 18px 45px rgba(0,0,0,.18), 0 1px 0 rgba(255,255,255,.7) inset;
+      padding:28px;
+    }
+
+    .brand{ display:flex; align-items:center; justify-content:center; flex-direction:column; text-align:center; margin-bottom:10px; }
+    .brand img{ width:72px; height:72px; border-radius:999px; margin-bottom:8px; }
+    .brand h1{ font-size:20px; margin:0; font-weight:700; line-height:1.25; }
+    .brand .sub{ color:var(--muted); font-size:14px; }
+    .headline{ text-align:center; font-size:26px; margin:16px 0 6px; font-weight:700; }
+
+    label{ display:block; font-size:14px; margin:12px 0 6px; }
+    input{
+      width:100%; box-sizing:border-box; padding:12px 14px;
+      border:1px solid var(--border); border-radius:12px; font-size:15px; background:#fff;
+      outline:none; transition:border-color .15s, box-shadow .15s;
+    }
+    input:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
+
+    .btn{
+      width:100%; margin-top:16px; padding:12px 14px; border:0; border-radius:12px;
+      background:var(--blue); color:#fff; font-weight:700; font-size:15px; cursor:pointer;
+      box-shadow:0 12px 30px rgba(22,119,255,.30);
+      transition:transform .05s, background .15s;
+    }
+    .btn:active{ transform:translateY(1px); background:var(--blue-pressed); }
+
+    .muted{ color:var(--muted); font-size:14px; text-align:center; margin-top:12px; }
+    .muted a{ color:var(--blue); font-weight:600; text-decoration:none; }
+    .muted a:hover{ text-decoration:underline; }
+
+    .alert{
+      margin:8px 0 10px; padding:10px 12px; border-radius:10px;
+      background:#fce8e8; color:#8b1d1d; border:1px solid #f5c2c2; font-size:14px; text-align:center;
+    }
+    .alert.success{
+      background:#ecfdf5; color:#166534; border:1px solid #bbf7d0;
+    }
+
+    /* Two-column grid on larger screens */
+    .grid{
+      display:grid; gap:12px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 640px){
+      .grid{ grid-template-columns: 1fr 1fr; }
+      .grid .full{ grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="veil"></div>
+
+  <div class="center">
+    <div class="card-wrap">
+      <div class="card">
+        <div class="brand">
+          <img src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi Seal">
+          <h1>University of Santo Tomas – Legazpi</h1>
+          <div class="sub">LID Inventory Management System</div>
+        </div>
+        <div class="headline">Create an Account</div>
+
+        {# Show flash messages from app.py (errors or success) #}
+        {% with messages = get_flashed_messages(with_categories=True) %}
+          {% if messages %}
+            {% for cat, msg in messages %}
+              <div class="alert {% if cat == 'success' %}success{% endif %}">{{ msg }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <form method="POST" action="{{ url_for('register') }}">
+          <div class="grid">
+            <div class="full">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" required autocomplete="email" placeholder="name@ust-legazpi.edu.ph">
+            </div>
+
+            <div>
+              <label for="username">Username</label>
+              <input id="username" name="username" type="text" required autocomplete="username" placeholder="e.g. jdelacruz">
+            </div>
+
+            <div>
+              <label for="faculty_number">Faculty Number (optional)</label>
+              <input id="faculty_number" name="faculty_number" type="text" placeholder="e.g. F-2025-0012">
+            </div>
+
+            <div class="full">
+              <label for="password">Password</label>
+              <input id="password" name="password" type="password" required autocomplete="new-password" placeholder="Choose a strong password">
+            </div>
+          </div>
+
+          <button class="btn" type="submit">Register</button>
+        </form>
+
+        <div class="muted">
+          Already have an account?
+          <a href="{{ url_for('login') }}">Back to Login</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
