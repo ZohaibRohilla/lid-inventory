@@ -24,25 +24,23 @@ def login_required(f):
         return f(*args, **kwargs)
     return decorated_function
 
+def _normalize_legacy(role):
+    if role == 'lid_head':
+        return 'admin'
+    if role == 'lab_staff':
+        return 'staff'
+    return role
+
 def role_required(roles):
     """
     Ensure the logged-in user has one of the allowed roles.
-    Accepts roles like: ['admin'], ['staff','admin'], ['faculty'], etc.
-    Also maps any legacy roles (lid_head -> admin, lab_staff -> staff).
     """
     def wrapper(f):
         @wraps(f)
         def decorated(*args, **kwargs):
             if 'user_id' not in session:
                 return redirect(url_for('login'))
-            user_role = session.get('role')
-
-            # Map legacy roles if any old data/users exist
-            if user_role == 'lid_head':
-                user_role = 'admin'
-            if user_role == 'lab_staff':
-                user_role = 'staff'
-
+            user_role = _normalize_legacy(session.get('role'))
             if user_role not in roles:
                 flash("You do not have permission to access that page.", "danger")
                 return redirect(url_for('main_menu'))
@@ -62,7 +60,7 @@ def home():
 @app.route('/main')
 @login_required
 def main_menu():
-    role = session.get('role')
+    role = _normalize_legacy(session.get('role'))
 
     # Overdue equipment (only items not returned)
     items = Equipment.query.filter_by(is_returned=False).all()
@@ -94,7 +92,7 @@ def login():
         user = User.query.filter_by(username=username).first()
         if user and user.check_password(password):
             session['user_id'] = user.id
-            session['role'] = getattr(user, 'role', None)
+            session['role'] = _normalize_legacy(getattr(user, 'role', None))
             return redirect(url_for('main_menu'))
         return render_template('login.html', error='Invalid username or password')
     return render_template('login.html')
@@ -199,7 +197,7 @@ def delete_item(item_id):
     return redirect('/main')
 
 # -------------------------
-# Release Form (faculty creates requests) -> faculty only (you may allow staff/admin for demos)
+# Release Form (faculty creates requests) -> faculty
 # -------------------------
 @app.route('/release-form', methods=['GET', 'POST'])
 @login_required
@@ -269,7 +267,7 @@ def release_form():
     return render_template('release_form.html')
 
 # -------------------------
-# Inventory (LabItem)      -> staff/admin (view & edit)
+# Inventory (LabItem) -> staff/admin
 # -------------------------
 @app.route('/inventory')
 @login_required
@@ -319,7 +317,7 @@ def edit_lab_item(item_id):
     return render_template('inventory_form.html', mode='Edit', item=item)
 
 # -------------------------
-# Chemical Release Form    -> faculty only (you may allow staff/admin for demos)
+# Chemical Release Form -> faculty
 # -------------------------
 @app.route('/chemical-release-form', methods=['GET', 'POST'])
 @login_required
@@ -366,14 +364,11 @@ def chemical_release_form():
     return render_template('chemical_form.html')
 
 # -------------------------
-# Damage Form              -> staff/admin (internal use)
-# -------------------------
-# -------------------------
-# Damage Form              -> staff only (admin should NOT see/use this)
+# Damage Form -> staff only
 # -------------------------
 @app.route('/damage-form', methods=['GET', 'POST'])
 @login_required
-@role_required(['staff'])  # <-- staff only
+@role_required(['staff'])  # staff only
 def damage_form():
     if request.method == 'POST':
         if not request.form['name'] or not request.form['material_name']:
@@ -405,9 +400,8 @@ def damage_form():
         return redirect('/main')
     return render_template('damage_form.html')
 
-
 # -------------------------
-# View Submitted Forms     -> admin only (per summary)
+# View Submitted Forms -> admin
 # -------------------------
 @app.route('/view-submitted-forms')
 @login_required
@@ -437,7 +431,7 @@ def view_damage_forms():
     return render_template('submitted_damage.html', forms=forms)
 
 # -------------------------
-# CSV Export               -> admin only
+# CSV Export -> admin
 # -------------------------
 @app.route('/export-equipment-csv')
 @login_required
@@ -476,17 +470,55 @@ def export_chemical_csv():
                     headers={"Content-Disposition": "attachment;filename=chemical_forms.csv"})
 
 # -------------------------
-# User Management          -> admin only
+# User Management -> admin
 # -------------------------
 @app.route('/user-management')
 @login_required
 @role_required(['admin'])
 def user_management():
-    users = User.query.all()
+    users = User.query.order_by(User.id.asc()).all()
     return render_template('user_management.html', users=users)
 
+@app.route('/update-role', methods=['POST'])
+@login_required
+@role_required(['admin'])
+def update_role():
+    """
+    Inline role update from the User Management table.
+    Prevents: self-demotion/edit; and ensures at least one admin remains.
+    """
+    try:
+        user_id = int(request.form.get('user_id', '0'))
+    except ValueError:
+        flash("Invalid user id.", "danger")
+        return redirect(url_for('user_management'))
+
+    new_role = (request.form.get('role') or '').strip().lower()
+    if new_role not in ['admin', 'staff', 'faculty']:
+        flash("Invalid role selected.", "danger")
+        return redirect(url_for('user_management'))
+
+    # Prevent changing your own role
+    if user_id == session.get('user_id'):
+        flash("You cannot change your own role.", "danger")
+        return redirect(url_for('user_management'))
+
+    user = User.query.get_or_404(user_id)
+
+    # If demoting an admin, ensure at least one admin will remain
+    if user.role == 'admin' and new_role != 'admin':
+        remaining_admins = User.query.filter(User.role == 'admin', User.id != user.id).count()
+        if remaining_admins == 0:
+            flash("Action blocked: cannot demote the last remaining admin.", "danger")
+            return redirect(url_for('user_management'))
+
+    user.role = new_role
+    db.session.commit()
+    flash(f"Updated role for '{user.username}' to {new_role.title()}.", "success")
+    return redirect(url_for('user_management'))
+
 # -------------------------
-# Borrowed equipment list  -> staff/admin
+# Borrowed equipment list -> staff/admin
 # -------------------------
 @app.route('/borrowed-equipment')
 @login_required

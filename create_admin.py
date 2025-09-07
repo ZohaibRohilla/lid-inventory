@@ -1,12 +1,25 @@
-from app import app, db
+# create_admin.py
+from app import app, db  # imports your Flask app & db that's already configured
 from models import User
 
+ADMIN_USERNAME = "admin"
+ADMIN_EMAIL = "admin@example.com"
+ADMIN_FACULTY_NO = "A0001"
+ADMIN_PASSWORD = "Admin123!"  # change this after first login
+
 with app.app_context():
-    if not User.query.filter_by(username='admin').first():
-        u = User(username='admin', email='admin@example.com', role='admin')
-        u.set_password('admin12345')  # change after first login
+    # If an admin already exists, don't create another
+    existing_admins = User.query.filter_by(role="admin").count()
+    if existing_admins > 0:
+        print("An admin already exists. No changes made.")
+    else:
+        u = User(
+            username=ADMIN_USERNAME,
+            email=ADMIN_EMAIL,
+            faculty_number=ADMIN_FACULTY_NO,
+            role="admin",
+        )
+        u.set_password(ADMIN_PASSWORD)
         db.session.add(u)
         db.session.commit()
-        print("Admin user created: admin / admin12345")
-    else:
-        print("Admin already exists.")
+        print(f"Created admin user '{ADMIN_USERNAME}'.")

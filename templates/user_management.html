@@ -13,7 +13,7 @@
     text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
   }
   tbody td{
-    padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top;
+    padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:middle;
   }
   tbody tr:hover{ background:#f9fafb; }
   .muted{ color:#6b7280; }
@@ -23,6 +23,13 @@
     text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
     background:#fff; color:#111827;
   }
+  .role-select{
+    padding:8px 10px; border:1px solid #e5e7eb; border-radius:10px; background:#fff;
+  }
+  .save-btn{
+    padding:8px 12px; border-radius:10px; border:1px solid #e5e7eb; background:#1677ff; color:#fff; font-weight:600;
+  }
+  .save-btn[disabled]{ opacity:.6; cursor:not-allowed; }
 </style>
 
 <div class="um">
@@ -34,19 +41,45 @@
         <tr>
           <th style="width:90px;">ID</th>
           <th>Username</th>
-          <th style="width:160px;">Role</th>
+          <th style="width:220px;">Role</th>
+          <th style="width:140px;">Action</th>
         </tr>
       </thead>
       <tbody>
+        {% set me = session.get('user_id') %}
         {% for user in users %}
         <tr>
           <td>{{ user.id }}</td>
           <td>{{ user.username }}</td>
-          <td>{{ user.role }}</td>
+
+          <td>
+            <form method="POST" action="{{ url_for('update_role') }}" style="display:flex; gap:8px; align-items:center;">
+              <input type="hidden" name="user_id" value="{{ user.id }}">
+
+              {# Disable editing your own role #}
+              <select name="role" class="role-select" {% if user.id == me %}disabled title="You cannot change your own role."{% endif %}>
+                <option value="admin"   {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
+                <option value="staff"   {% if user.role == 'staff' %}selected{% endif %}>Staff</option>
+                <option value="faculty" {% if user.role == 'faculty' %}selected{% endif %}>Faculty</option>
+              </select>
+
+              <button class="save-btn" type="submit" {% if user.id == me %}disabled{% endif %}>Save</button>
+            </form>
+          </td>
+
+          <td>
+            {% if user.id == me %}
+              <span class="muted">This is you</span>
+            {% elif user.role == 'admin' and users|selectattr('role','equalto','admin')|list|length == 1 %}
+              <span class="muted">Last admin</span>
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="3" class="muted">No users found.</td>
+          <td colspan="4" class="muted">No users found.</td>
         </tr>
         {% endfor %}
       </tbody>
