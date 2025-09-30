@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}My Requests{% endblock %}
+
+{% block content %}
+<style>
+  .mr h2{ margin:6px 0 14px; }
+  .cards{ display:grid; grid-template-columns: 1fr; gap:16px; }
+  .card{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:12px;
+    box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .card h3{ margin:6px 0 12px; }
+
+  table{ width:100%; border-collapse:collapse; }
+  thead th{
+    text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
+  }
+  tbody td{ padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top; }
+  tbody tr:hover{ background:#f9fafb; }
+
+  .badge{
+    display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px; font-weight:700;
+  }
+  .pending{ background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
+  .approved{ background:#ecfdf5; color:#166534; border:1px solid #bbf7d0; }
+  .declined{ background:#fce8e8; color:#8b1d1d; border:1px solid #f7caca; }
+
+  .link{
+    text-decoration:none; font-weight:600;
+  }
+</style>
+
+<div class="mr">
+  <h2>My Requests</h2>
+
+  <div class="cards">
+    <!-- Equipment -->
+    <div class="card">
+      <h3>Equipment Requests</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:110px;">Reference</th>
+            <th>Equipment</th>
+            <th style="width:80px;">Qty</th>
+            <th style="width:140px;">Date Needed</th>
+            <th style="width:120px;">Status</th>
+            <th style="width:120px;">Receipt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in equipment_reqs %}
+          <tr>
+            <td>{{ f.ref_code or ('ERF-' ~ f.id) }}</td>
+            <td>{{ f.equipment }}</td>
+            <td>{{ f.qty }}</td>
+            <td>{{ f.date_needed }}</td>
+            <td>
+              <span class="badge {{ f.status }}">{{ f.status|title }}</span>
+            </td>
+            <td>
+              <a class="link" href="{{ url_for('receipt_equipment', form_id=f.id) }}">View / Print</a>
+            </td>
+          </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">No equipment requests yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Chemical -->
+    <div class="card">
+      <h3>Chemical Requests</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:110px;">Reference</th>
+            <th>Chemical</th>
+            <th style="width:120px;">Volume/Weight</th>
+            <th style="width:140px;">Date Needed</th>
+            <th style="width:120px;">Status</th>
+            <th style="width:120px;">Receipt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in chemical_reqs %}
+          <tr>
+            <td>{{ f.ref_code or ('CRF-' ~ f.id) }}</td>
+            <td>{{ f.chemical_name }}</td>
+            <td>{{ f.volume_needed }}</td>
+            <td>{{ f.date_needed }}</td>
+            <td>
+              <span class="badge {{ f.status }}">{{ f.status|title }}</span>
+            </td>
+            <td>
+              <a class="link" href="{{ url_for('receipt_chemical', form_id=f.id) }}">View / Print</a>
+            </td>
+          </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">No chemical requests yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

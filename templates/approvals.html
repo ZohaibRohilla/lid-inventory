@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}Form Approvals{% endblock %}
+
+{% block content %}
+<style>
+  .ap h2{ margin:6px 0 14px; }
+  .cards{ display:grid; grid-template-columns: 1fr; gap:16px; }
+  .card{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:12px;
+    box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .card h3{ margin:6px 0 12px; }
+  table{ width:100%; border-collapse:collapse; }
+  thead th{
+    text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
+  }
+  tbody td{ padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top; }
+  tbody tr:hover{ background:#f9fafb; }
+  .actions{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .btn{
+    display:inline-block; padding:6px 10px; border-radius:10px; text-decoration:none; font-weight:600; font-size:13px; border:0; cursor:pointer;
+  }
+  .approve{ background:#16a34a; color:#fff; }
+  .decline{ background:#dc2626; color:#fff; }
+  .reason{ width:180px; padding:6px 8px; border:1px solid #e5e7eb; border-radius:8px; font-size:13px; }
+  .muted{ color:#6b7280; }
+</style>
+
+<div class="ap">
+  <h2>Form Approvals (Staff)</h2>
+
+  <div class="cards">
+    <!-- Equipment Requests -->
+    <div class="card">
+      <h3>Pending Equipment Requests</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:70px;">ID</th>
+            <th>Equipment</th>
+            <th>Qty</th>
+            <th>Instructor</th>
+            <th>Program/Course</th>
+            <th>Date Needed</th>
+            <th style="width:280px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in pending_equipment %}
+          <tr>
+            <td>{{ f.id }}</td>
+            <td>{{ f.equipment }}</td>
+            <td>{{ f.qty }}</td>
+            <td>{{ f.instructor }}</td>
+            <td>{{ f.program }} / {{ f.course }}</td>
+            <td>{{ f.date_needed }}</td>
+            <td>
+              <div class="actions">
+                <!-- Approve -->
+                <form method="POST" action="{{ url_for('approve_equipment', form_id=f.id) }}">
+                  <button class="btn approve" type="submit">Approve</button>
+                </form>
+                <!-- Decline with optional reason -->
+                <form method="POST" action="{{ url_for('decline_equipment', form_id=f.id) }}">
+                  <input class="reason" name="reason" placeholder="Reason (optional)">
+                  <button class="btn decline" type="submit">Decline</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="muted">No pending equipment requests.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Chemical Requests -->
+    <div class="card">
+      <h3>Pending Chemical Requests</h3>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:70px;">ID</th>
+            <th>Chemical</th>
+            <th>Volume</th>
+            <th>Instructor</th>
+            <th>Program/Course</th>
+            <th>Date Needed</th>
+            <th style="width:280px;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in pending_chemical %}
+          <tr>
+            <td>{{ f.id }}</td>
+            <td>{{ f.chemical_name }}</td>
+            <td>{{ f.volume_needed }}</td>
+            <td>{{ f.instructor }}</td>
+            <td>{{ f.program }} / {{ f.course_code }}</td>
+            <td>{{ f.date_needed }}</td>
+            <td>
+              <div class="actions">
+                <!-- Approve -->
+                <form method="POST" action="{{ url_for('approve_chemical', form_id=f.id) }}">
+                  <button class="btn approve" type="submit">Approve</button>
+                </form>
+                <!-- Decline with optional reason -->
+                <form method="POST" action="{{ url_for('decline_chemical', form_id=f.id) }}">
+                  <input class="reason" name="reason" placeholder="Reason (optional)">
+                  <button class="btn decline" type="submit">Decline</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="muted">No pending chemical requests.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

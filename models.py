@@ -14,6 +14,8 @@ class Equipment(db.Model):
 
 class ReleaseForm(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+
+    # Form fields
     program = db.Column(db.String(100))
     course = db.Column(db.String(100))
     title = db.Column(db.String(100))
@@ -34,6 +36,20 @@ class ReleaseForm(db.Model):
     return_date = db.Column(db.String(20))
     released_to = db.Column(db.String(100))
     release_date = db.Column(db.String(20))
+
+    # ---- approvals & receipt metadata ----
+    status = db.Column(db.String(20), default="pending")  # 'pending' | 'approved' | 'declined'
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    ref_code = db.Column(db.String(40), unique=True, index=True)  # e.g., ERF-2025-00023
+
+    submitted_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # faculty who submitted
+    decided_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)    # staff who approved/declined
+    decided_at = db.Column(db.DateTime, nullable=True)
+
+    submitter = db.relationship('User', foreign_keys=[submitted_by],
+                                backref='submitted_release_forms')
+    decider = db.relationship('User', foreign_keys=[decided_by],
+                              backref='decided_release_forms')
 
 class LabItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -76,6 +92,20 @@ class ChemicalForm(db.Model):
     released_to = db.Column(db.String(100))
     released_date = db.Column(db.String(50))
 
+    # ---- approvals & receipt metadata ----
+    status = db.Column(db.String(20), default="pending")  # 'pending' | 'approved' | 'declined'
+    submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    ref_code = db.Column(db.String(40), unique=True, index=True)  # e.g., CRF-2025-00011
+
+    submitted_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # faculty who submitted
+    decided_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)    # staff who approved/declined
+    decided_at = db.Column(db.DateTime, nullable=True)
+
+    submitter = db.relationship('User', foreign_keys=[submitted_by],
+                                backref='submitted_chemical_forms')
+    decider = db.relationship('User', foreign_keys=[decided_by],
+                              backref='decided_chemical_forms')
+
 class DamageForm(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100))
@@ -95,20 +125,14 @@ class DamageForm(db.Model):
 
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-
-    # Auth
     username = db.Column(db.String(100), unique=True, nullable=False)
-    email = db.Column(db.String(200), unique=True, nullable=False)
-    faculty_number = db.Column(db.String(100), nullable=True)  # set unique=True if you want strict uniqueness
     password_hash = db.Column(db.String(200), nullable=False)
+    role = db.Column(db.String(50), nullable=False, default="faculty")  # 'admin' | 'staff' | 'faculty'
+    email = db.Column(db.String(200), unique=True, nullable=True)
+    faculty_number = db.Column(db.String(100), nullable=True)
 
-    # Roles: "admin" | "staff" | "faculty"
-    role = db.Column(db.String(50), nullable=False, default="faculty")
-
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-
-    def set_password(self, password: str):
+    def set_password(self, password):
         self.password_hash = generate_password_hash(password)
 
-    def check_password(self, password: str) -> bool:
+    def check_password(self, password):
         return check_password_hash(self.password_hash, password)

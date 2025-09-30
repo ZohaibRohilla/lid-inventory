@@ -1,8 +1,9 @@
-from flask import Flask, render_template, request, redirect, session, url_for, Response, flash
+from flask import Flask, render_template, request, redirect, session, url_for, Response, flash, abort
 from models import db, Equipment, ReleaseForm, LabItem, DamageForm, ChemicalForm, User
 from rules import check_overdue_items, check_low_stock
 from datetime import datetime
 from functools import wraps
+from uuid import uuid4
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
@@ -14,6 +15,70 @@ with app.app_context():
     db.create_all()
 
 # -------------------------
+# Helpers
+# -------------------------
+def make_ref(prefix: str) -> str:
+    """Generate a short unique reference like ERF-20250926-1A2B3C4D."""
+    return f"{prefix}-{datetime.utcnow().strftime('%Y%m%d')}-{str(uuid4())[:8].upper()}"
+
+def _normalize_legacy(role):
+    if role == 'lid_head':
+        return 'admin'
+    if role == 'lab_staff':
+        return 'staff'
+    return role
+
+def _parse_date_soft(s: str):
+    """
+    Try to parse a date string in common formats. Returns datetime or None.
+    Accepts: YYYY-MM-DD, MM/DD/YYYY, YYYY/MM/DD, DD/MM/YYYY
+    """
+    if not s:
+        return None
+    s = s.strip()
+    for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%Y/%m/%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(s, fmt)
+        except Exception:
+            continue
+    return None
+
+def _filter_forms(forms, q: str, month: int | None, year: int | None, date_attr: str, search_fields: list[str]):
+    """
+    In-memory filter for forms (we keep models unchanged, so date_needed is a string).
+    - q: case-insensitive substring search across given fields
+    - month/year: parsed from date_attr using _parse_date_soft
+    """
+    qnorm = (q or "").strip().lower()
+    out = []
+    for f in forms:
+        # Month/Year filter
+        if month or year:
+            dt = _parse_date_soft(getattr(f, date_attr, "") or "")
+            if not dt:
+                # if we can't parse, exclude when filtering by date
+                continue
+            if year and dt.year != year:
+                continue
+            if month and dt.month != month:
+                continue
+
+        # Search filter
+        if qnorm:
+            hay = []
+            for fld in search_fields:
+                val = getattr(f, fld, "")
+                # allow int fields
+                if val is None:
+                    continue
+                hay.append(str(val))
+            if qnorm not in " ".join(hay).lower():
+                continue
+
+        out.append(f)
+    return out
+
+# -------------------------
 # Auth & Role Guards
 # -------------------------
 def login_required(f):
@@ -23,13 +88,6 @@ def login_required(f):
             return redirect(url_for('login'))
         return f(*args, **kwargs)
     return decorated_function
-
-def _normalize_legacy(role):
-    if role == 'lid_head':
-        return 'admin'
-    if role == 'lab_staff':
-        return 'staff'
-    return role
 
 def role_required(roles):
     """
@@ -154,7 +212,6 @@ def add_item():
             flash("Item name and user are required!", "danger")
             return redirect('/add')
 
-        # Everything in UTC (naive)
         new_item = Equipment(
             name=name,
             checked_out_by=checked_out_by,
@@ -176,7 +233,7 @@ def return_item(item_id):
     item = Equipment.query.get_or_404(item_id)
     if not item.is_returned:
         item.is_returned = True
-        item.returned_at = datetime.utcnow()  # UTC naive
+        item.returned_at = datetime.utcnow()
 
         # Restore stock in LabItem (one unit per Equipment row)
         lab_item = LabItem.query.filter_by(name=item.name).first()
@@ -197,7 +254,7 @@ def delete_item(item_id):
     return redirect('/main')
 
 # -------------------------
-# Release Form (faculty creates requests) -> faculty
+# Release Form (faculty) -> submit as "pending"; stock handled on approval
 # -------------------------
 @app.route('/release-form', methods=['GET', 'POST'])
 @login_required
@@ -215,16 +272,8 @@ def release_form():
         qty = int(request.form['qty'])
         equipment_name = request.form['equipment']
 
-        # --- Deduct stock first (validate availability) ---
-        lab_item = LabItem.query.filter_by(name=equipment_name).first()
-        if lab_item:
-            if lab_item.stock >= qty:
-                lab_item.stock -= qty
-            else:
-                flash(f"Not enough stock for {equipment_name}. Only {lab_item.stock} left.", "danger")
-                return redirect('/release-form')
-
-        # --- Save the Release Form ---
+        # Do NOT deduct stock or create Equipment rows here anymore.
+        # Create the request as 'pending' for staff approval.
         form = ReleaseForm(
             program=request.form['program'],
             course=request.form['course'],
@@ -237,7 +286,7 @@ def release_form():
             date_needed=request.form['date_needed'],
             instructor=request.form['instructor'],
             instructor_signature=request.form['instructor_signature'],
-            qty=qty,
+            qty=qty,  # model stores as string, but we keep value numeric for logic elsewhere
             equipment=equipment_name,
             specs=request.form['specs'],
             received_by=request.form['received_by'],
@@ -245,23 +294,15 @@ def release_form():
             returned_to=request.form['returned_to'],
             return_date=request.form['return_date'],
             released_to=request.form['released_to'],
-            release_date=request.form['release_date']
+            release_date=request.form['release_date'],
+            status='pending',
+            submitted_at=datetime.utcnow(),
+            ref_code=make_ref('ERF'),
+            submitted_by=session.get('user_id')
         )
         db.session.add(form)
-
-        # --- Track checkout for overdue alerts ---
-        # Create one Equipment row per unit borrowed
-        checkout_time = datetime.utcnow()  # UTC naive
-        for _ in range(qty):
-            equipment_checkout = Equipment(
-                name=equipment_name,
-                checked_out_by=request.form['instructor'],
-                checked_out_at=checkout_time,
-                is_returned=False
-            )
-            db.session.add(equipment_checkout)
-
         db.session.commit()
+        flash(f"Request submitted for staff approval. Reference: {form.ref_code}", "success")
         return redirect('/main')
 
     return render_template('release_form.html')
@@ -317,7 +358,7 @@ def edit_lab_item(item_id):
     return render_template('inventory_form.html', mode='Edit', item=item)
 
 # -------------------------
-# Chemical Release Form -> faculty
+# Chemical Release Form (faculty) -> submit as "pending"
 # -------------------------
 @app.route('/chemical-release-form', methods=['GET', 'POST'])
 @login_required
@@ -356,10 +397,15 @@ def chemical_release_form():
             returned_to=request.form['returned_to'],
             returned_date=request.form['returned_date'],
             released_to=request.form['released_to'],
-            released_date=request.form['released_date']
+            released_date=request.form['released_date'],
+            status='pending',
+            submitted_at=datetime.utcnow(),
+            ref_code=make_ref('CRF'),
+            submitted_by=session.get('user_id')
         )
         db.session.add(form)
         db.session.commit()
+        flash(f"Chemical request submitted for staff approval. Reference: {form.ref_code}", "success")
         return redirect('/main')
     return render_template('chemical_form.html')
 
@@ -401,7 +447,162 @@ def damage_form():
     return render_template('damage_form.html')
 
 # -------------------------
+# STAFF Approvals Dashboard (existing)
+# -------------------------
+@app.route('/approvals')
+@login_required
+@role_required(['staff'])  # Approvals are for staff
+def approvals_dashboard():
+    pending_equipment = ReleaseForm.query.filter_by(status='pending').order_by(ReleaseForm.submitted_at.asc()).all()
+    pending_chemical = ChemicalForm.query.filter_by(status='pending').order_by(ChemicalForm.submitted_at.asc()).all()
+    return render_template('approvals.html',
+                           pending_equipment=pending_equipment,
+                           pending_chemical=pending_chemical)
+
+# ---- Approve/Decline Equipment ----
+@app.route('/approvals/equipment/<int:form_id>/approve', methods=['POST'])
+@login_required
+@role_required(['staff'])
+def approve_equipment(form_id):
+    form = ReleaseForm.query.get_or_404(form_id)
+    if form.status != 'pending':
+        flash("This request is not pending.", "warning")
+        return redirect(url_for('approvals_dashboard'))
+
+    # Check stock availability BEFORE approval
+    try:
+        qty = int(form.qty)
+    except (TypeError, ValueError):
+        qty = 0
+    if qty <= 0:
+        flash("Invalid quantity on the request.", "danger")
+        return redirect(url_for('approvals_dashboard'))
+
+    lab_item = LabItem.query.filter_by(name=form.equipment).first()
+    if not lab_item or lab_item.stock < qty:
+        available = lab_item.stock if lab_item else 0
+        flash(f"Not enough stock for {form.equipment}. Available: {available}, requested: {qty}.", "danger")
+        return redirect(url_for('approvals_dashboard'))
+
+    # Deduct stock
+    lab_item.stock -= qty
+
+    # Create Equipment checkout rows
+    checkout_time = datetime.utcnow()
+    for _ in range(qty):
+        equipment_checkout = Equipment(
+            name=form.equipment,
+            checked_out_by=form.instructor or "Unknown",
+            checked_out_at=checkout_time,
+            is_returned=False
+        )
+        db.session.add(equipment_checkout)
+
+    # Mark approved + stamp decider
+    form.status = 'approved'
+    form.decided_by = session.get('user_id')
+    form.decided_at = datetime.utcnow()
+    db.session.commit()
+
+    flash(f"Approved equipment request {form.ref_code} and deducted {qty} from inventory.", "success")
+    return redirect(url_for('approvals_dashboard'))
+
+@app.route('/approvals/equipment/<int:form_id>/decline', methods=['POST'])
+@login_required
+@role_required(['staff'])
+def decline_equipment(form_id):
+    form = ReleaseForm.query.get_or_404(form_id)
+    if form.status != 'pending':
+        flash("This request is not pending.", "warning")
+        return redirect(url_for('approvals_dashboard'))
+
+    reason = (request.form.get('reason') or '').strip()
+    form.status = 'declined'
+    form.decided_by = session.get('user_id')
+    form.decided_at = datetime.utcnow()
+    db.session.commit()
+    flash(f"Declined equipment request {form.ref_code}." + (f" Reason: {reason}" if reason else ""), "warning")
+    return redirect(url_for('approvals_dashboard'))
+
+# ---- Approve/Decline Chemical ----
+@app.route('/approvals/chemical/<int:form_id>/approve', methods=['POST'])
+@login_required
+@role_required(['staff'])
+def approve_chemical(form_id):
+    form = ChemicalForm.query.get_or_404(form_id)
+    if form.status != 'pending':
+        flash("This request is not pending.", "warning")
+        return redirect(url_for('approvals_dashboard'))
+
+    # No chemical stock model yet; just mark approved.
+    form.status = 'approved'
+    form.decided_by = session.get('user_id')
+    form.decided_at = datetime.utcnow()
+    db.session.commit()
+    flash(f"Approved chemical request {form.ref_code}.", "success")
+    return redirect(url_for('approvals_dashboard'))
+
+@app.route('/approvals/chemical/<int:form_id>/decline', methods=['POST'])
+@login_required
+@role_required(['staff'])
+def decline_chemical(form_id):
+    form = ChemicalForm.query.get_or_404(form_id)
+    if form.status != 'pending':
+        flash("This request is not pending.", "warning")
+        return redirect(url_for('approvals_dashboard'))
+
+    reason = (request.form.get('reason') or '').strip()
+    form.status = 'declined'
+    form.decided_by = session.get('user_id')
+    form.decided_at = datetime.utcnow()
+    db.session.commit()
+    flash(f"Declined chemical request {form.ref_code}." + (f" Reason: {reason}" if reason else ""), "warning")
+    return redirect(url_for('approvals_dashboard'))
+
+# -------------------------
+# Faculty: My Requests + Receipts
+# -------------------------
+@app.route('/my-requests')
+@login_required
+@role_required(['faculty'])
+def my_requests():
+    uid = session.get('user_id')
+    # Forms the current faculty submitted (new fields added in models)
+    equipment_reqs = ReleaseForm.query.filter_by(submitted_by=uid).order_by(ReleaseForm.submitted_at.desc()).all()
+    chemical_reqs = ChemicalForm.query.filter_by(submitted_by=uid).order_by(ChemicalForm.submitted_at.desc()).all()
+    return render_template('my_requests.html',
+                           equipment_reqs=equipment_reqs,
+                           chemical_reqs=chemical_reqs)
+
+def _can_view_receipt(form_owner_id: int) -> bool:
+    """Faculty can view their own; staff/admin can view all."""
+    role = _normalize_legacy(session.get('role'))
+    if role in ('staff', 'admin'):
+        return True
+    return form_owner_id == session.get('user_id')
+
+@app.route('/receipt/equipment/<int:form_id>')
+@login_required
+def receipt_equipment(form_id):
+    form = ReleaseForm.query.get_or_404(form_id)
+    # Allow if owner (faculty) or staff/admin
+    owner_id = form.submitted_by or 0
+    if not _can_view_receipt(owner_id):
+        abort(403)
+    return render_template('receipt_equipment.html', form=form)
+
+@app.route('/receipt/chemical/<int:form_id>')
+@login_required
+def receipt_chemical(form_id):
+    form = ChemicalForm.query.get_or_404(form_id)
+    owner_id = form.submitted_by or 0
+    if not _can_view_receipt(owner_id):
+        abort(403)
+    return render_template('receipt_chemical.html', form=form)
+
+# -------------------------
 # View Submitted Forms -> admin
+# (now with search + month/year filters; only APPROVED records)
 # -------------------------
 @app.route('/view-submitted-forms')
 @login_required
@@ -413,34 +614,113 @@ def view_submitted_forms():
 @login_required
 @role_required(['admin'])
 def view_equipment_forms():
-    forms = ReleaseForm.query.all()
-    return render_template('submitted_equipment.html', forms=forms)
+    # Base: approved only
+    base = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
+
+    # Filters
+    q = request.args.get('q', '').strip()
+    month = request.args.get('month', '').strip()
+    year = request.args.get('year', '').strip()
+    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
+    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+
+    forms = _filter_forms(
+        base,
+        q=q,
+        month=month_i,
+        year=year_i,
+        date_attr='date_needed',
+        search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
+    )
+
+    # Show newest first (by submitted_at if present; else by id)
+    forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+
+    return render_template('submitted_equipment.html',
+                           forms=forms,
+                           q=q, month=month, year=year)
 
 @app.route('/view-chemical-forms')
 @login_required
 @role_required(['admin'])
 def view_chemical_forms():
-    forms = ChemicalForm.query.all()
-    return render_template('submitted_chemical.html', forms=forms)
+    base = ChemicalForm.query.filter(ChemicalForm.status == 'approved').all()
+
+    q = request.args.get('q', '').strip()
+    month = request.args.get('month', '').strip()
+    year = request.args.get('year', '').strip()
+    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
+    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+
+    forms = _filter_forms(
+        base,
+        q=q,
+        month=month_i,
+        year=year_i,
+        date_attr='date_needed',
+        search_fields=['id', 'program', 'course_code', 'chemical_name', 'volume_needed', 'instructor', 'ref_code']
+    )
+    forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+
+    return render_template('submitted_chemical.html',
+                           forms=forms,
+                           q=q, month=month, year=year)
 
 @app.route('/view-damage-forms')
 @login_required
 @role_required(['admin'])
 def view_damage_forms():
-    forms = DamageForm.query.all()
-    return render_template('submitted_damage.html', forms=forms)
+    # Damage forms have no approval flow; show all
+    base = DamageForm.query.all()
+
+    q = request.args.get('q', '').strip()
+    month = request.args.get('month', '').strip()
+    year = request.args.get('year', '').strip()
+    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
+    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+
+    # For date, we’ll reuse the 'date' field
+    forms = _filter_forms(
+        base,
+        q=q,
+        month=month_i,
+        year=year_i,
+        date_attr='date',
+        search_fields=['id', 'name', 'material_name', 'specification', 'price', 'action_taken']
+    )
+    # no submitted_at; sort by id desc as a simple proxy
+    forms.sort(key=lambda f: f.id, reverse=True)
+
+    return render_template('submitted_damage.html',
+                           forms=forms,
+                           q=q, month=month, year=year)
 
 # -------------------------
-# CSV Export -> admin
+# CSV Export -> admin (honor same filters)
 # -------------------------
 @app.route('/export-equipment-csv')
 @login_required
 @role_required(['admin'])
 def export_equipment_csv():
-    forms = ReleaseForm.query.all()
-    csv_data = [["ID", "Program", "Course", "Equipment", "Qty", "Date Needed", "Instructor"]]
+    base = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
+    q = request.args.get('q', '').strip()
+    month = request.args.get('month', '').strip()
+    year = request.args.get('year', '').strip()
+    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
+    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+
+    forms = _filter_forms(
+        base, q=q, month=month_i, year=year_i,
+        date_attr='date_needed',
+        search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
+    )
+
+    csv_data = [["ID", "Reference", "Program", "Course", "Equipment", "Qty", "Date Needed", "Instructor", "Status"]]
     for form in forms:
-        csv_data.append([form.id, form.program, form.course, form.equipment, form.qty, form.date_needed, form.instructor])
+        csv_data.append([
+            form.id, form.ref_code or "", form.program, form.course, form.equipment,
+            form.qty, form.date_needed, form.instructor, form.status
+        ])
     csv_content = "\n".join([",".join(map(str, row)) for row in csv_data])
     return Response(csv_content, mimetype="text/csv",
                     headers={"Content-Disposition": "attachment;filename=equipment_release_forms.csv"})
@@ -449,10 +729,22 @@ def export_equipment_csv():
 @login_required
 @role_required(['admin'])
 def export_damage_csv():
-    forms = DamageForm.query.all()
-    csv_data = [["ID", "Name", "Material", "Specification", "Price", "Action Taken"]]
+    base = DamageForm.query.all()
+    q = request.args.get('q', '').strip()
+    month = request.args.get('month', '').strip()
+    year = request.args.get('year', '').strip()
+    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
+    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+
+    forms = _filter_forms(
+        base, q=q, month=month_i, year=year_i,
+        date_attr='date',
+        search_fields=['id', 'name', 'material_name', 'specification', 'price', 'action_taken']
+    )
+
+    csv_data = [["ID", "Name", "Material", "Specification", "Price", "Action Taken", "Date"]]
     for form in forms:
-        csv_data.append([form.id, form.name, form.material_name, form.specification, form.price, form.action_taken])
+        csv_data.append([form.id, form.name, form.material_name, form.specification, form.price, form.action_taken, form.date])
     csv_content = "\n".join([",".join(map(str, row)) for row in csv_data])
     return Response(csv_content, mimetype="text/csv",
                     headers={"Content-Disposition": "attachment;filename=damage_reports.csv"})
@@ -461,10 +753,25 @@ def export_damage_csv():
 @login_required
 @role_required(['admin'])
 def export_chemical_csv():
-    forms = ChemicalForm.query.all()
-    csv_data = [["ID", "Program", "Course Code", "Chemical Name", "Volume Needed", "Instructor"]]
+    base = ChemicalForm.query.filter(ChemicalForm.status == 'approved').all()
+    q = request.args.get('q', '').strip()
+    month = request.args.get('month', '').strip()
+    year = request.args.get('year', '').strip()
+    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
+    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+
+    forms = _filter_forms(
+        base, q=q, month=month_i, year=year_i,
+        date_attr='date_needed',
+        search_fields=['id', 'program', 'course_code', 'chemical_name', 'volume_needed', 'instructor', 'ref_code']
+    )
+
+    csv_data = [["ID", "Reference", "Program", "Course Code", "Chemical Name", "Volume Needed", "Instructor", "Status", "Date Needed"]]
     for form in forms:
-        csv_data.append([form.id, form.program, form.course_code, form.chemical_name, form.volume_needed, form.instructor])
+        csv_data.append([
+            form.id, form.ref_code or "", form.program, form.course_code,
+            form.chemical_name, form.volume_needed, form.instructor, form.status, form.date_needed
+        ])
     csv_content = "\n".join([",".join(map(str, row)) for row in csv_data])
     return Response(csv_content, mimetype="text/csv",
                     headers={"Content-Disposition": "attachment;filename=chemical_forms.csv"})
@@ -529,3 +836,4 @@ def borrowed_equipment():
 
 if __name__ == '__main__':
     app.run(debug=True)
+

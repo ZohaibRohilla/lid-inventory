@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}Equipment Request Receipt{% endblock %}
+
+{% block content %}
+<style>
+  /* Hide chrome for print */
+  @media print{
+    .header, .sidebar { display:none !important; }
+    .main{ grid-template-columns: 1fr !important; padding:0 !important; }
+    .content{ border:none; box-shadow:none; padding:0 !important; }
+    .no-print{ display:none !important; }
+    .receipt{ border:none; box-shadow:none; }
+  }
+
+  .receipt{
+    max-width:900px; margin:0 auto;
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:20px;
+    box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .top{
+    display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:16px;
+    border-bottom:1px solid #f1f5f9; padding-bottom:12px;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand img{ width:48px; height:48px; border-radius:50%; }
+  .sub{ color:#6b7280; }
+  .meta{ text-align:right; font-size:14px; }
+  .meta div{ margin:2px 0; }
+
+  .section{ margin:14px 0 8px; font-weight:700; }
+  .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+  .row{ display:flex; gap:10px; }
+  .label{ width:180px; color:#6b7280; }
+  .val{ font-weight:600; }
+
+  .badge{
+    display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;
+    vertical-align:middle;
+  }
+  .pending{ background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
+  .approved{ background:#ecfdf5; color:#166534; border:1px solid #bbf7d0; }
+  .declined{ background:#fce8e8; color:#8b1d1d; border:1px solid #f7caca; }
+
+  .actions{ margin-top:16px; }
+  .btn{
+    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
+    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer; background:#fff; color:#111827;
+  }
+  .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
+</style>
+
+<div class="receipt">
+  <div class="top">
+    <div class="brand">
+      <img src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi Seal">
+      <div>
+        <strong>University of Santo Tomas – Legazpi</strong><br>
+        <span class="sub">Laboratory and Instrumentation Department</span>
+      </div>
+    </div>
+    <div class="meta">
+      <div><strong>Reference:</strong> {{ form.ref_code or ('ERF-' ~ form.id) }}</div>
+      <div><strong>Status:</strong> <span class="badge {{ form.status }}">{{ form.status|title }}</span></div>
+      <div><strong>Submitted:</strong> {{ form.submitted_at or '—' }}</div>
+      {% if form.decided_at %}
+      <div><strong>Processed:</strong> {{ form.decided_at }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="section">Request Details</div>
+  <div class="grid">
+    <div class="row"><div class="label">Program</div><div class="val">{{ form.program }}</div></div>
+    <div class="row"><div class="label">Course</div><div class="val">{{ form.course }}</div></div>
+
+    <div class="row"><div class="label">Title</div><div class="val">{{ form.title }}</div></div>
+    <div class="row"><div class="label">Section/Block</div><div class="val">{{ form.section }}</div></div>
+
+    <div class="row"><div class="label">Activity No.</div><div class="val">{{ form.activity_no }}</div></div>
+    <div class="row"><div class="label">Schedule</div><div class="val">{{ form.schedule }}</div></div>
+
+    <div class="row"><div class="label">Groups</div><div class="val">{{ form.group_count }}</div></div>
+    <div class="row"><div class="label">Date Needed</div><div class="val">{{ form.date_needed }}</div></div>
+  </div>
+
+  <div class="section">Borrower</div>
+  <div class="grid">
+    <div class="row"><div class="label">Instructor</div><div class="val">{{ form.instructor }}</div></div>
+    <div class="row"><div class="label">Signature/Initials</div><div class="val">{{ form.instructor_signature }}</div></div>
+  </div>
+
+  <div class="section">Equipment Requested</div>
+  <div class="grid">
+    <div class="row"><div class="label">Equipment</div><div class="val">{{ form.equipment }}</div></div>
+    <div class="row"><div class="label">Quantity</div><div class="val">{{ form.qty }}</div></div>
+    <div class="row"><div class="label">Specifications</div><div class="val">{{ form.specs }}</div></div>
+  </div>
+
+  <div class="section">LID Processing (if applicable)</div>
+  <div class="grid">
+    <div class="row"><div class="label">Received By</div><div class="val">{{ form.received_by or '—' }}</div></div>
+    <div class="row"><div class="label">Received Date</div><div class="val">{{ form.received_date or '—' }}</div></div>
+
+    <div class="row"><div class="label">Released To</div><div class="val">{{ form.released_to or '—' }}</div></div>
+    <div class="row"><div class="label">Release Date</div><div class="val">{{ form.release_date or '—' }}</div></div>
+
+    <div class="row"><div class="label">Returned To</div><div class="val">{{ form.returned_to or '—' }}</div></div>
+    <div class="row"><div class="label">Return Date</div><div class="val">{{ form.return_date or '—' }}</div></div>
+  </div>
+
+  <div class="actions no-print">
+    <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
+    <a class="btn" href="{{ url_for('my_requests') }}">Back to My Requests</a>
+  </div>
+</div>
+{% endblock %}

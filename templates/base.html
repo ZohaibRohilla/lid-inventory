@@ -179,9 +179,11 @@
                class="{% if request.endpoint == 'release_form' %}active{% endif %}">Equipment Release Form</a>
             <a href="{{ url_for('chemical_release_form') }}"
                class="{% if request.endpoint == 'chemical_release_form' %}active{% endif %}">Chemical Release Form</a>
+            <a href="{{ url_for('my_requests') }}"
+              class="{% if request.endpoint == 'my_requests' %}active{% endif %}">My Requests</a>
           {% endif %}
 
-          {# STAFF: inventory + borrowed + damage form #}
+          {# STAFF: inventory + borrowed + damage form + approvals #}
           {% if session.get('role') == 'staff' %}
             <a href="{{ url_for('view_inventory') }}"
                class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
@@ -189,6 +191,8 @@
                class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
             <a href="{{ url_for('damage_form') }}"
                class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
+            <a href="{{ url_for('approvals_dashboard') }}"
+               class="{% if request.endpoint == 'approvals_dashboard' %}active{% endif %}">Form Approvals</a>
           {% endif %}
 
           {# ADMIN: inventory + borrowed + reports #}
