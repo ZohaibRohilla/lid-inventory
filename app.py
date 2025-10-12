@@ -78,6 +78,14 @@ def _filter_forms(forms, q: str, month: int | None, year: int | None, date_attr:
         out.append(f)
     return out
 
+def _get_month_year_args():
+    """Utility to parse month/year from query string safely."""
+    month = request.args.get('month', '').strip()
+    year = request.args.get('year', '').strip()
+    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
+    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+    return month, year, month_i, year_i
+
 # -------------------------
 # Auth & Role Guards
 # -------------------------
@@ -619,10 +627,7 @@ def view_equipment_forms():
 
     # Filters
     q = request.args.get('q', '').strip()
-    month = request.args.get('month', '').strip()
-    year = request.args.get('year', '').strip()
-    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
-    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+    month, year, month_i, year_i = _get_month_year_args()
 
     forms = _filter_forms(
         base,
@@ -647,10 +652,7 @@ def view_chemical_forms():
     base = ChemicalForm.query.filter(ChemicalForm.status == 'approved').all()
 
     q = request.args.get('q', '').strip()
-    month = request.args.get('month', '').strip()
-    year = request.args.get('year', '').strip()
-    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
-    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+    month, year, month_i, year_i = _get_month_year_args()
 
     forms = _filter_forms(
         base,
@@ -674,10 +676,7 @@ def view_damage_forms():
     base = DamageForm.query.all()
 
     q = request.args.get('q', '').strip()
-    month = request.args.get('month', '').strip()
-    year = request.args.get('year', '').strip()
-    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
-    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+    month, year, month_i, year_i = _get_month_year_args()
 
     # For date, we’ll reuse the 'date' field
     forms = _filter_forms(
@@ -704,10 +703,7 @@ def view_damage_forms():
 def export_equipment_csv():
     base = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
     q = request.args.get('q', '').strip()
-    month = request.args.get('month', '').strip()
-    year = request.args.get('year', '').strip()
-    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
-    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+    month, year, month_i, year_i = _get_month_year_args()
 
     forms = _filter_forms(
         base, q=q, month=month_i, year=year_i,
@@ -731,10 +727,7 @@ def export_equipment_csv():
 def export_damage_csv():
     base = DamageForm.query.all()
     q = request.args.get('q', '').strip()
-    month = request.args.get('month', '').strip()
-    year = request.args.get('year', '').strip()
-    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
-    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+    month, year, month_i, year_i = _get_month_year_args()
 
     forms = _filter_forms(
         base, q=q, month=month_i, year=year_i,
@@ -755,10 +748,7 @@ def export_damage_csv():
 def export_chemical_csv():
     base = ChemicalForm.query.filter(ChemicalForm.status == 'approved').all()
     q = request.args.get('q', '').strip()
-    month = request.args.get('month', '').strip()
-    year = request.args.get('year', '').strip()
-    month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
-    year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
+    month, year, month_i, year_i = _get_month_year_args()
 
     forms = _filter_forms(
         base, q=q, month=month_i, year=year_i,
@@ -775,6 +765,90 @@ def export_chemical_csv():
     csv_content = "\n".join([",".join(map(str, row)) for row in csv_data])
     return Response(csv_content, mimetype="text/csv",
                     headers={"Content-Disposition": "attachment;filename=chemical_forms.csv"})
+
+# -------------------------
+# PDF Export -> admin (honor same filters)
+# -------------------------
+@app.route('/export-equipment-pdf')
+@login_required
+@role_required(['admin'])
+def export_equipment_pdf():
+    try:
+        from weasyprint import HTML
+    except Exception as e:
+        flash(f"WeasyPrint not available: {e}", "danger")
+        return redirect(url_for('view_equipment_forms'))
+
+    base = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
+    q = request.args.get('q', '').strip()
+    month, year, month_i, year_i = _get_month_year_args()
+
+    forms = _filter_forms(
+        base, q=q, month=month_i, year=year_i,
+        date_attr='date_needed',
+        search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
+    )
+    forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+
+    html_str = render_template('pdf_equipment.html', forms=forms, q=q, month=month, year=year, generated_at=datetime.utcnow())
+    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    filename = "equipment_release_forms.pdf"
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+@app.route('/export-chemical-pdf')
+@login_required
+@role_required(['admin'])
+def export_chemical_pdf():
+    try:
+        from weasyprint import HTML
+    except Exception as e:
+        flash(f"WeasyPrint not available: {e}", "danger")
+        return redirect(url_for('view_chemical_forms'))
+
+    base = ChemicalForm.query.filter(ChemicalForm.status == 'approved').all()
+    q = request.args.get('q', '').strip()
+    month, year, month_i, year_i = _get_month_year_args()
+
+    forms = _filter_forms(
+        base, q=q, month=month_i, year=year_i,
+        date_attr='date_needed',
+        search_fields=['id', 'program', 'course_code', 'chemical_name', 'volume_needed', 'instructor', 'ref_code']
+    )
+    forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+
+    html_str = render_template('pdf_chemical.html', forms=forms, q=q, month=month, year=year, generated_at=datetime.utcnow())
+    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    filename = "chemical_release_forms.pdf"
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+@app.route('/export-damage-pdf')
+@login_required
+@role_required(['admin'])
+def export_damage_pdf():
+    try:
+        from weasyprint import HTML
+    except Exception as e:
+        flash(f"WeasyPrint not available: {e}", "danger")
+        return redirect(url_for('view_damage_forms'))
+
+    base = DamageForm.query.all()
+    q = request.args.get('q', '').strip()
+    month, year, month_i, year_i = _get_month_year_args()
+
+    forms = _filter_forms(
+        base, q=q, month=month_i, year=year_i,
+        date_attr='date',
+        search_fields=['id', 'name', 'material_name', 'specification', 'price', 'action_taken']
+    )
+    forms.sort(key=lambda f: f.id, reverse=True)
+
+    html_str = render_template('pdf_damage.html', forms=forms, q=q, month=month, year=year, generated_at=datetime.utcnow())
+    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    filename = "damage_reports.pdf"
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": f"attachment; filename={filename}"})
 
 # -------------------------
 # User Management -> admin
@@ -836,4 +910,3 @@ def borrowed_equipment():
 
 if __name__ == '__main__':
     app.run(debug=True)
-

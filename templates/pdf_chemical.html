@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Chemical Release Forms — PDF</title>
+  <style>
+    @page { size: A4; margin: 20mm; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; color:#111827; }
+    .header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+    .brand { font-weight:700; line-height:1.2; }
+    .brand small { display:block; font-weight:500; }
+    .meta { font-size:12px; color:#374151; margin-bottom:12px; }
+    .filters { font-size:12px; color:#374151; margin-bottom:10px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; }
+    thead th { text-align:left; padding:8px; background:#0a0a0a; color:#fff; }
+    tbody td { padding:8px; border-bottom:1px solid #e5e7eb; vertical-align:top; }
+    .right { text-align:right; }
+    .footer { margin-top:12px; font-size:11px; color:#6b7280; }
+    img.logo { width:36px; height:36px; object-fit:cover; border-radius:50%; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <img class="logo" src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi">
+    <div class="brand">
+      University of Santo Tomas – Legazpi
+      <small>Laboratory and Instrumentation Department</small>
+    </div>
+  </div>
+
+  <div class="meta">
+    <strong>Report:</strong> Approved Chemical Release Forms<br>
+    <strong>Generated:</strong> {{ generated_at }}<br>
+  </div>
+
+  {% if q or month or year %}
+  <div class="filters">
+    <strong>Filters:</strong>
+    {% if q %} Query = “{{ q }}” {% endif %}
+    {% if month %} {% if q %} | {% endif %} Month = {{ month }} {% endif %}
+    {% if year %} {% if q or month %} | {% endif %} Year = {{ year }} {% endif %}
+  </div>
+  {% endif %}
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:60px;">ID</th>
+        <th style="width:110px;">Reference</th>
+        <th>Program</th>
+        <th>Course Code</th>
+        <th>Chemical Name</th>
+        <th class="right" style="width:90px;">Volume</th>
+        <th style="width:95px;">Date Needed</th>
+        <th>Instructor</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in forms %}
+      <tr>
+        <td>{{ f.id }}</td>
+        <td>{{ f.ref_code or '—' }}</td>
+        <td>{{ f.program }}</td>
+        <td>{{ f.course_code }}</td>
+        <td>{{ f.chemical_name }}</td>
+        <td class="right">{{ f.volume_needed }}</td>
+        <td>{{ f.date_needed }}</td>
+        <td>{{ f.instructor }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8">No records match your filters.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="footer">
+    This PDF lists only <em>approved</em> requests (pending/declined are excluded).
+  </div>
+</body>
+</html>

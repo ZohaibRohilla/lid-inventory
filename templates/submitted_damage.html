@@ -39,8 +39,9 @@
   tbody tr:hover{ background:#f9fafb; }
   .muted{ color:#6b7280; }
 
-  .actions{ display:flex; justify-content:flex-end; margin-top:12px; gap:10px; }
+  .actions{ display:flex; justify-content:flex-end; margin-top:12px; gap:10px; flex-wrap:wrap; }
   .btn-success{ background:#22c55e; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(34,197,94,.25); }
+  .btn-dark{ background:#111827; color:#fff; border-color:#111827; }
 </style>
 
 <div class="submitted">
@@ -51,9 +52,11 @@
     </div>
   </div>
 
-  <!-- Filters (currently visual; submit to enable later when backend supports it) -->
+  <!-- Filters (submit via GET) -->
   <form class="filters" method="get" action="{{ url_for('view_damage_forms') }}">
+    <label class="sr-only" for="q">Search</label>
     <input
+      id="q"
       class="input"
       type="text"
       name="q"
@@ -61,7 +64,9 @@
       placeholder="Search by ID, name, material, spec, action taken…"
       aria-label="Search"
     />
+    <label class="sr-only" for="month">Month</label>
     <input
+      id="month"
       class="input num"
       type="number"
       name="month"
@@ -70,7 +75,9 @@
       placeholder="Month"
       aria-label="Filter by month"
     />
+    <label class="sr-only" for="year">Year</label>
     <input
+      id="year"
       class="input num"
       type="number"
       name="year"
@@ -107,7 +114,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="6" class="muted">No forms available yet.</td>
+          <td colspan="6" class="muted">No forms match your filters.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -115,11 +122,16 @@
   </div>
 
   <div class="actions">
-    <!-- Keep current filters in the CSV export (backend will ignore until implemented) -->
+    <!-- Preserve current filters in both exports -->
     <a
       class="btn btn-success"
       href="{{ url_for('export_damage_csv', q=q or None, month=month or None, year=year or None) }}"
     >Export to CSV</a>
+
+    <a
+      class="btn btn-dark"
+      href="{{ url_for('export_damage_pdf', q=q or None, month=month or None, year=year or None) }}"
+    >Export to PDF</a>
   </div>
 </div>
 {% endblock %}
