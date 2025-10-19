@@ -3,25 +3,36 @@
 
 {% block content %}
 <style>
-  /* Scoped styles for this page only */
+  /* Three-frame layout (Left: Details | Middle: Equipment | Right: LID Staff) */
   .erf h2{ margin: 6px 0 14px; }
-  .grid{
+
+  .form-split{
     display:grid;
     grid-template-columns: 1fr 1fr 1fr;
-    gap:12px;
+    gap:18px;
   }
-  .grid.two{ grid-template-columns: 1fr 1fr; }
+
+  .panel{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+    padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .panel-title{
+    font-weight:700; font-size:16px; margin:2px 0 12px;
+  }
+
+  .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
   .grid.one{ grid-template-columns: 1fr; }
+  .grid.three{ grid-template-columns: 1fr 1fr 1fr; }
+
   .field label{
     display:block; font-size:14px; margin:8px 0 6px; color:#374151;
   }
   .input{
     width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:15px;
-    outline:none; transition:border-color .15s, box-shadow .15s;
-    background:#fff;
+    outline:none; transition:border-color .15s, box-shadow .15s; background:#fff;
   }
   .input:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
-  .section-title{ margin:18px 0 8px; font-weight:600; }
+
   .actions{ margin-top:16px; display:flex; gap:8px; }
   .btn-primary, .btn-secondary{
     padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb; cursor:pointer; text-decoration:none;
@@ -30,8 +41,10 @@
   .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
   .btn-primary:active{ transform:translateY(1px); }
   .btn-secondary{ background:#fff; color:#111827; }
-  @media (max-width: 980px){
-    .grid, .grid.two{ grid-template-columns:1fr; }
+
+  /* Responsive: stack to single column on smaller screens */
+  @media (max-width: 1280px){
+    .form-split{ grid-template-columns:1fr; }
   }
 </style>
 
@@ -39,106 +52,138 @@
   <h2>Equipment Release Form</h2>
 
   <form method="POST" action="{{ url_for('release_form') }}">
-    <!-- Top details -->
-    <div class="grid one">
-      <div class="field">
-        <label>Program</label>
-        <input class="input" name="program" required placeholder="Program">
-      </div>
-      <div class="field">
-        <label>Subject/Course</label>
-        <input class="input" name="course" required placeholder="Subject/Course">
-      </div>
-      <div class="field">
-        <label>Title</label>
-        <input class="input" name="title" placeholder="Title">
-      </div>
-      <div class="field">
-        <label>Grade/Year Level and Section/Block</label>
-        <input class="input" name="section" placeholder="Grade/Year / Section / Block">
-      </div>
-      <div class="field">
-        <label>Subject/Course Description</label>
-        <input class="input" name="description" placeholder="Description">
-      </div>
-      <div class="field">
-        <label>Activity No.</label>
-        <input class="input" name="activity_no" placeholder="e.g., 3">
-      </div>
-    </div>
+    <div class="form-split">
 
-    <div class="grid">
-      <div class="field">
-        <label>Schedule/Time</label>
-        <input class="input" name="schedule" placeholder="Day / Time">
-      </div>
-      <div class="field">
-        <label>No. of Groups</label>
-        <input class="input" name="group_count" type="number" min="1" placeholder="e.g., 5">
-      </div>
-      <div class="field">
-        <label>Date Needed</label>
-        <input class="input" name="date_needed" type="date" required>
-      </div>
-    </div>
+      <!-- =================== LEFT: Basic Details =================== -->
+      <div class="panel">
+        <div class="panel-title">Basic Details</div>
 
-    <div class="grid two">
-      <div class="field">
-        <label>Name of Requesting Instructor</label>
-        <input class="input" name="instructor" required placeholder="Instructor Name">
-      </div>
-      <div class="field">
-        <label>Signature of Requesting Instructor</label>
-        <input class="input" name="instructor_signature" placeholder="Signature / Initials">
-      </div>
-    </div>
+        <div class="grid">
+          <div class="field">
+            <label>Program</label>
+            <input class="input" name="program" required placeholder="Program">
+          </div>
+          <div class="field">
+            <label>Subject/Course</label>
+            <input class="input" name="course" required placeholder="Subject/Course">
+          </div>
+        </div>
 
-    <div class="section-title">Equipment / Materials</div>
-    <div class="grid">
-      <div class="field">
-        <label>Qty.</label>
-        <input class="input" name="qty" type="number" min="1" required placeholder="1">
-      </div>
-      <div class="field">
-        <label>Equipment / Materials</label>
-        <input class="input" name="equipment" required placeholder="e.g., Microscope">
-      </div>
-      <div class="field">
-        <label>Trademark / Specification</label>
-        <input class="input" name="specs" placeholder="e.g., 40x/100x">
-      </div>
-    </div>
+        <div class="grid">
+          <div class="field">
+            <label>Title</label>
+            <input class="input" name="title" placeholder="Title">
+          </div>
+          <div class="field">
+            <label>Grade/Year Level and Section/Block</label>
+            <input class="input" name="section" placeholder="Grade/Year / Section / Block">
+          </div>
+        </div>
 
-    <div class="section-title">To be Accomplished by LID Staff</div>
-    <div class="grid two">
-      <div class="field">
-        <label>Received By</label>
-        <input class="input" name="received_by" placeholder="Staff Name">
+        <div class="grid">
+          <div class="field">
+            <label>Subject/Course Description</label>
+            <input class="input" name="description" placeholder="Description">
+          </div>
+          <div class="field">
+            <label>Activity No.</label>
+            <input class="input" name="activity_no" placeholder="e.g., 3">
+          </div>
+        </div>
+
+        <div class="grid three">
+          <div class="field">
+            <label>Schedule/Time</label>
+            <input class="input" name="schedule" placeholder="Day / Time">
+          </div>
+          <div class="field">
+            <label>No. of Groups</label>
+            <input class="input" name="group_count" type="number" min="1" placeholder="e.g., 5">
+          </div>
+          <div class="field">
+            <label>Date Needed</label>
+            <input class="input" name="date_needed" type="date" required>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="field">
+            <label>Name of Requesting Instructor</label>
+            <input class="input" name="instructor" required placeholder="Instructor Name">
+          </div>
+          <div class="field">
+            <label>Signature of Requesting Instructor</label>
+            <input class="input" name="instructor_signature" placeholder="Signature / Initials">
+          </div>
+        </div>
       </div>
-      <div class="field">
-        <label>Received Date</label>
-        <input class="input" name="received_date" type="date">
+
+      <!-- =================== MIDDLE: Equipment / Materials =================== -->
+      <div class="panel">
+        <div class="panel-title">Equipment / Materials</div>
+
+        <div class="grid three">
+          <div class="field">
+            <label>Qty.</label>
+            <input class="input" name="qty" type="number" min="1" required placeholder="1">
+          </div>
+          <div class="field">
+            <label>Equipment / Materials</label>
+            <input class="input" name="equipment" required placeholder="e.g., Microscope">
+          </div>
+          <div class="field">
+            <label>Trademark / Specification</label>
+            <input class="input" name="specs" placeholder="e.g., 40x/100x">
+          </div>
+        </div>
+
+        <!-- Optional additional rows; duplicate as needed or add JS to append rows
+        <div class="grid three">
+          <div class="field"><input class="input" name="qty_2" type="number" min="1" placeholder="1"></div>
+          <div class="field"><input class="input" name="equipment_2" placeholder="Equipment / Materials"></div>
+          <div class="field"><input class="input" name="specs_2" placeholder="Trademark / Specification"></div>
+        </div>
+        -->
       </div>
-    </div>
-    <div class="grid two">
-      <div class="field">
-        <label>Returned To</label>
-        <input class="input" name="returned_to" placeholder="Staff Name">
+
+      <!-- =================== RIGHT: To be Accomplished by LID Staff =================== -->
+      <div class="panel">
+        <div class="panel-title">To be Accomplished by LID Staff</div>
+
+        <div class="grid one">
+          <div class="field">
+            <label>Received By</label>
+            <input class="input" name="received_by" placeholder="Staff Name">
+          </div>
+          <div class="field">
+            <label>Received Date</label>
+            <input class="input" name="received_date" type="date">
+          </div>
+        </div>
+
+        <div class="grid one">
+          <div class="field">
+            <label>Returned To</label>
+            <input class="input" name="returned_to" placeholder="Staff Name">
+          </div>
+          <div class="field">
+            <label>Return Date</label>
+            <input class="input" name="return_date" type="date">
+          </div>
+        </div>
+
+        <div class="grid one">
+          <div class="field">
+            <label>Released To</label>
+            <input class="input" name="released_to" placeholder="Instructor / Student">
+          </div>
+          <div class="field">
+            <label>Release Date</label>
+            <input class="input" name="release_date" type="date">
+          </div>
+        </div>
       </div>
-      <div class="field">
-        <label>Return Date</label>
-        <input class="input" name="return_date" type="date">
-      </div>
-    </div>
-    <div class="grid two">
-      <div class="field">
-        <label>Released To</label>
-        <input class="input" name="released_to" placeholder="Instructor / Student">
-      </div>
-      <div class="field">
-        <label>Release Date</label>
-        <input class="input" name="release_date" type="date">
-      </div>
+
     </div>
 
     <div class="actions">

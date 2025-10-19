@@ -3,11 +3,24 @@
 
 {% block content %}
 <style>
-  /* === Match styles used in Equipment Release Form === */
+  /* === Three-frame layout (Left: Request | Middle: Chemical | Right: LID Staff) === */
   .chem h2{ margin:6px 0 14px; }
-  .section-title{ margin:18px 0 8px; font-weight:600; }
-  .grid{ display:grid; grid-template-columns: 1fr 1fr 1fr; gap:12px; }
-  .grid.two{ grid-template-columns: 1fr 1fr; }
+
+  .form-split{
+    display:grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap:18px;
+  }
+
+  .panel{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+    padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .panel-title{
+    font-weight:700; font-size:16px; margin:2px 0 12px;
+  }
+
+  .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
   .grid.one{ grid-template-columns: 1fr; }
 
   .field label{
@@ -31,8 +44,8 @@
   .btn-primary:active{ transform:translateY(1px); }
   .btn-secondary{ background:#fff; color:#111827; }
 
-  @media (max-width: 980px){
-    .grid, .grid.two{ grid-template-columns:1fr; }
+  @media (max-width: 1280px){
+    .form-split{ grid-template-columns: 1fr; }
   }
 </style>
 
@@ -40,143 +53,160 @@
   <h2>Chemical Release Form</h2>
 
   <form method="POST" action="{{ url_for('chemical_release_form') }}">
-    <!-- Basic Info -->
-    <div class="grid two">
-      <div class="field">
-        <label>Program</label>
-        <input class="input" name="program" required placeholder="Program">
-      </div>
-      <div class="field">
-        <label>Subject/Course Code</label>
-        <input class="input" name="course_code" required placeholder="Subject/Course Code">
-      </div>
-    </div>
+    <div class="form-split">
 
-    <div class="grid two">
-      <div class="field">
-        <label>Title</label>
-        <input class="input" name="title" placeholder="Title">
-      </div>
-      <div class="field">
-        <label>Grade/Year Level & Section/Block</label>
-        <input class="input" name="section" placeholder="Grade/Year / Section / Block">
-      </div>
-    </div>
+      <!-- =================== LEFT: Request Details =================== -->
+      <div class="panel">
+        <div class="panel-title">Request Details</div>
 
-    <div class="grid one">
-      <div class="field">
-        <label>Subject/Course Description</label>
-        <input class="input" name="course_description" placeholder="Description">
-      </div>
-      <div class="field">
-        <label>Activity Number</label>
-        <input class="input" name="activity_no" placeholder="e.g., 3">
-      </div>
-    </div>
+        <div class="grid">
+          <div class="field">
+            <label>Program</label>
+            <input class="input" name="program" required placeholder="Program">
+          </div>
+          <div class="field">
+            <label>Subject/Course Code</label>
+            <input class="input" name="course_code" required placeholder="Subject/Course Code">
+          </div>
+        </div>
 
-    <!-- Schedule Info -->
-    <div class="section-title">Schedule Info</div>
-    <div class="grid">
-      <div class="field">
-        <label>Schedule Day/Time</label>
-        <input class="input" name="schedule" placeholder="Day / Time">
-      </div>
-      <div class="field">
-        <label>No. of Groups</label>
-        <input class="input" type="number" name="group_count" min="1" placeholder="e.g., 5">
-      </div>
-      <div class="field">
-        <label>Date Needed</label>
-        <input class="input" type="date" name="date_needed" required>
-      </div>
-    </div>
+        <div class="grid">
+          <div class="field">
+            <label>Title</label>
+            <input class="input" name="title" placeholder="Title">
+          </div>
+          <div class="field">
+            <label>Grade/Year Level & Section/Block</label>
+            <input class="input" name="section" placeholder="Grade/Year / Section / Block">
+          </div>
+        </div>
 
-    <div class="grid two">
-      <div class="field">
-        <label>Instructor Name</label>
-        <input class="input" name="instructor" required placeholder="Instructor Name">
-      </div>
-      <div class="field">
-        <label>Instructor Signature</label>
-        <input class="input" name="instructor_signature" placeholder="Signature / Initials">
-      </div>
-    </div>
+        <div class="grid one">
+          <div class="field">
+            <label>Subject/Course Description</label>
+            <input class="input" name="course_description" placeholder="Description">
+          </div>
+        </div>
 
-    <!-- Chemical Details -->
-    <div class="section-title">Chemical Details</div>
-    <div class="grid two">
-      <div class="field">
-        <label>Chemical/Solution Name</label>
-        <input class="input" name="chemical_name" required placeholder="e.g., Sodium Chloride">
-      </div>
-      <div class="field">
-        <label>Chemical Formula</label>
-        <input class="input" name="formula" placeholder="e.g., NaCl">
-      </div>
-    </div>
+        <div class="grid one">
+          <div class="field">
+            <label>Activity Number</label>
+            <input class="input" name="activity_no" placeholder="e.g., 3">
+          </div>
+        </div>
 
-    <div class="grid two">
-      <div class="field">
-        <label>Solution (Concentration)</label>
-        <input class="input" name="concentration" placeholder="e.g., 0.9%">
-      </div>
-      <div class="field">
-        <label>Concentrated?</label>
-        <select class="select" name="is_concentrated" required>
-          <option value="" disabled selected>Choose...</option>
-          <option value="Yes">Yes</option>
-          <option value="No">No</option>
-        </select>
-      </div>
-    </div>
+        <div class="grid">
+          <div class="field">
+            <label>Schedule Day/Time</label>
+            <input class="input" name="schedule" placeholder="Day / Time">
+          </div>
+          <div class="field">
+            <label>No. of Groups</label>
+            <input class="input" type="number" name="group_count" min="1" placeholder="e.g., 5">
+          </div>
+        </div>
 
-    <div class="grid one">
-      <div class="field">
-        <label>Volume/Weight Needed</label>
-        <input class="input" type="number" name="volume_needed" min="1" required placeholder="Amount">
-      </div>
-      <div class="field">
-        <label>Working Instructions</label>
-        <textarea class="textarea" name="instructions" placeholder="Any preparation/handling instructions"></textarea>
-      </div>
-      <div class="field">
-        <label>Remarks (LID)</label>
-        <textarea class="textarea" name="remarks" placeholder="Internal notes"></textarea>
-      </div>
-    </div>
+        <div class="grid one">
+          <div class="field">
+            <label>Date Needed</label>
+            <input class="input" type="date" name="date_needed" required>
+          </div>
+        </div>
 
-    <!-- LID Staff -->
-    <div class="section-title">To be Accomplished by LID Staff</div>
-    <div class="grid two">
-      <div class="field">
-        <label>Received By</label>
-        <input class="input" name="received_by" placeholder="Staff Name">
+        <div class="grid">
+          <div class="field">
+            <label>Instructor Name</label>
+            <input class="input" name="instructor" required placeholder="Instructor Name">
+          </div>
+          <div class="field">
+            <label>Instructor Signature</label>
+            <input class="input" name="instructor_signature" placeholder="Signature / Initials">
+          </div>
+        </div>
       </div>
-      <div class="field">
-        <label>Received Date</label>
-        <input class="input" type="date" name="received_date">
-      </div>
-    </div>
 
-    <div class="grid two">
-      <div class="field">
-        <label>Returned To</label>
-        <input class="input" name="returned_to" placeholder="Staff Name">
-      </div>
-      <div class="field">
-        <label>Returned Date</label>
-        <input class="input" type="date" name="returned_date">
-      </div>
-    </div>
+      <!-- =================== MIDDLE: Chemical Details =================== -->
+      <div class="panel">
+        <div class="panel-title">Chemical Details</div>
 
-    <div class="grid two">
-      <div class="field">
-        <label>Released To</label>
-        <input class="input" name="released_to" placeholder="Instructor / Student">
+        <div class="grid">
+          <div class="field">
+            <label>Chemical/Solution Name</label>
+            <input class="input" name="chemical_name" required placeholder="e.g., Sodium Chloride">
+          </div>
+          <div class="field">
+            <label>Chemical Formula</label>
+            <input class="input" name="formula" placeholder="e.g., NaCl">
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="field">
+            <label>Solution (Concentration)</label>
+            <input class="input" name="concentration" placeholder="e.g., 0.9%">
+          </div>
+          <div class="field">
+            <label>Concentrated?</label>
+            <select class="select" name="is_concentrated" required>
+              <option value="" disabled selected>Choose...</option>
+              <option value="Yes">Yes</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid one">
+          <div class="field">
+            <label>Volume/Weight Needed</label>
+            <input class="input" type="number" name="volume_needed" min="1" required placeholder="Amount">
+          </div>
+          <div class="field">
+            <label>Working Instructions</label>
+            <textarea class="textarea" name="instructions" placeholder="Any preparation/handling instructions"></textarea>
+          </div>
+          <div class="field">
+            <label>Remarks (LID)</label>
+            <textarea class="textarea" name="remarks" placeholder="Internal notes"></textarea>
+          </div>
+        </div>
       </div>
-      <div class="field">
-        <label>Release Date</label>
-        <input class="input" type="date" name="released_date">
+
+      <!-- =================== RIGHT: LID Staff =================== -->
+      <div class="panel">
+        <div class="panel-title">To be Accomplished by LID Staff</div>
+
+        <div class="grid one">
+          <div class="field">
+            <label>Received By</label>
+            <input class="input" name="received_by" placeholder="Staff Name">
+          </div>
+          <div class="field">
+            <label>Received Date</label>
+            <input class="input" type="date" name="received_date">
+          </div>
+        </div>
+
+        <div class="grid one">
+          <div class="field">
+            <label>Returned To</label>
+            <input class="input" name="returned_to" placeholder="Staff Name">
+          </div>
+          <div class="field">
+            <label>Returned Date</label>
+            <input class="input" type="date" name="returned_date">
+          </div>
+        </div>
+
+        <div class="grid one">
+          <div class="field">
+            <label>Released To</label>
+            <input class="input" name="released_to" placeholder="Instructor / Student">
+          </div>
+          <div class="field">
+            <label>Release Date</label>
+            <input class="input" type="date" name="released_date">
+          </div>
+        </div>
       </div>
     </div>
 
