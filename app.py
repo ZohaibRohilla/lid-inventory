@@ -1,9 +1,11 @@
-from flask import Flask, render_template, request, redirect, session, url_for, Response, flash, abort
+from flask import Flask, render_template, request, redirect, session, url_for, Response, flash, abort, jsonify
 from models import db, Equipment, ReleaseForm, LabItem, DamageForm, ChemicalForm, User
 from rules import check_overdue_items, check_low_stock
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 from uuid import uuid4
+import math
+from collections import defaultdict, Counter
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
@@ -68,7 +70,6 @@ def _filter_forms(forms, q: str, month: int | None, year: int | None, date_attr:
             hay = []
             for fld in search_fields:
                 val = getattr(f, fld, "")
-                # allow int fields
                 if val is None:
                     continue
                 hay.append(str(val))
@@ -85,6 +86,74 @@ def _get_month_year_args():
     month_i = int(month) if month.isdigit() and 1 <= int(month) <= 12 else None
     year_i = int(year) if year.isdigit() and 1900 <= int(year) <= 2100 else None
     return month, year, month_i, year_i
+
+# ---------- Predictive helpers ----------
+def _collect_approved_equipment_usage():
+    """Return dict: equipment_name -> list of (date, qty) for approved ReleaseForm entries with parseable dates."""
+    usage = defaultdict(list)
+    approved = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
+    for f in approved:
+        dt = _parse_date_soft(f.date_needed or "")
+        if not dt:
+            continue
+        try:
+            qty = int(f.qty)
+        except (TypeError, ValueError):
+            qty = 0
+        if qty <= 0:
+            continue
+        usage[f.equipment].append((dt, qty))
+    return usage
+
+def _daily_series_from_points(points, start_dt, end_dt):
+    """Build a daily series dict date->qty between start_dt and end_dt inclusive."""
+    day = timedelta(days=1)
+    counts = Counter()
+    for dt, qty in points:
+        dkey = datetime(dt.year, dt.month, dt.day)
+        counts[dkey] += qty
+    series = {}
+    cur = datetime(start_dt.year, start_dt.month, start_dt.day)
+    end_key = datetime(end_dt.year, end_dt.month, end_dt.day)
+    while cur <= end_key:
+        series[cur] = counts.get(cur, 0)
+        cur += day
+    return series
+
+def _forecast_simple(daily_series, horizon_days=30, lead_time_days=7):
+    """Naive forecast: avg daily usage over the window * horizon. Reorder point ~= avg*lead_time * 1.2 safety."""
+    if not daily_series:
+        return 0, 0
+    values = list(daily_series.values())
+    avg = sum(values) / len(values) if values else 0.0
+    forecast = int(round(avg * max(horizon_days, 1)))
+    reorder_point = int(math.ceil(avg * max(lead_time_days, 1) * 1.2))
+    return max(forecast, 0), max(reorder_point, 0)
+
+def _status_from(stock, reorder_point, forecast):
+    if stock <= 0:
+        return "Stockout", "danger"
+    if stock <= reorder_point:
+        return "Reorder", "warning"
+    if stock < forecast:
+        return "At Risk", "warning"
+    return "OK", "success"
+
+def _last_n_month_keys(n=6, today=None):
+    if today is None:
+        today = datetime.utcnow()
+    # Build last n month keys like 'YYYY-MM' (older -> newer)
+    keys = []
+    year = today.year
+    month = today.month
+    for _ in range(n):
+        keys.append(f"{year:04d}-{month:02d}")
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+    keys.reverse()
+    return keys
 
 # -------------------------
 # Auth & Role Guards
@@ -113,6 +182,11 @@ def role_required(roles):
             return f(*args, **kwargs)
         return decorated
     return wrapper
+
+def _require_admin():
+    role = _normalize_legacy(session.get('role'))
+    if role != 'admin':
+        abort(403)
 
 # -------------------------
 # Routes
@@ -156,10 +230,20 @@ def login():
         username = request.form['username'].strip()
         password = request.form['password']
         user = User.query.filter_by(username=username).first()
+
         if user and user.check_password(password):
+            # Enforce approval status; default to 'approved' if field is absent
+            status = (getattr(user, 'status', 'approved') or 'approved').lower()
+            if status == 'pending':
+                return render_template('login.html', error='Your account is pending admin approval.')
+            if status == 'declined':
+                note = getattr(user, 'decision_notes', '') or 'Please contact the administrator.'
+                return render_template('login.html', error=f'Your account was declined. {note}')
+
             session['user_id'] = user.id
             session['role'] = _normalize_legacy(getattr(user, 'role', None))
             return redirect(url_for('main_menu'))
+
         return render_template('login.html', error='Invalid username or password')
     return render_template('login.html')
 
@@ -188,13 +272,21 @@ def register():
             flash("Email already registered.", "danger")
             return render_template('register.html')
 
-        # Create user as FACULTY by default (safe)
-        user = User(username=username, email=email, faculty_number=faculty_number, role='faculty')
+        # Create user as FACULTY by default and mark as PENDING
+        user = User(
+            username=username,
+            email=email,
+            faculty_number=faculty_number,
+            role='faculty'
+        )
         user.set_password(password)
+        # approval fields (must exist in your User model)
+        setattr(user, 'status', 'pending')
+        setattr(user, 'created_at', datetime.utcnow())
         db.session.add(user)
         db.session.commit()
 
-        flash("Registration successful. You can now log in.", "success")
+        flash("Registration received. An admin will review your account shortly.", "success")
         return redirect(url_for('login'))
 
     return render_template('register.html')
@@ -204,6 +296,49 @@ def logout():
     session.pop('user_id', None)
     session.pop('role', None)
     return redirect(url_for('login'))
+
+# -------------------------
+# Admin: Pending account approvals
+# -------------------------
+@app.route('/pending-accounts')
+@login_required
+def pending_accounts():
+    _require_admin()
+    # Only show explicit 'pending'
+    users = User.query.filter(getattr(User, 'status') == 'pending').order_by(User.id.asc()).all()
+    return render_template('pending_accounts.html', users=users)
+
+@app.route('/pending-accounts/<int:user_id>/approve', methods=['POST'])
+@login_required
+def approve_account(user_id):
+    _require_admin()
+    user = User.query.get_or_404(user_id)
+    if getattr(user, 'status', 'approved') != 'pending':
+        flash("User is not pending.", "warning")
+        return redirect(url_for('pending_accounts'))
+    setattr(user, 'status', 'approved')
+    setattr(user, 'decided_by', session.get('user_id'))
+    setattr(user, 'decided_at', datetime.utcnow())
+    db.session.commit()
+    flash(f"Approved account for '{user.username}'.", "success")
+    return redirect(url_for('pending_accounts'))
+
+@app.route('/pending-accounts/<int:user_id>/decline', methods=['POST'])
+@login_required
+def decline_account(user_id):
+    _require_admin()
+    user = User.query.get_or_404(user_id)
+    if getattr(user, 'status', 'approved') != 'pending':
+        flash("User is not pending.", "warning")
+        return redirect(url_for('pending_accounts'))
+    notes = (request.form.get('decision_notes') or '').strip()
+    setattr(user, 'status', 'declined')
+    setattr(user, 'decided_by', session.get('user_id'))
+    setattr(user, 'decided_at', datetime.utcnow())
+    setattr(user, 'decision_notes', notes)
+    db.session.commit()
+    flash(f"Declined account for '{user.username}'.", "warning")
+    return redirect(url_for('pending_accounts'))
 
 # -------------------------
 # Quick checkout (Equipment)  -> staff/admin
@@ -280,7 +415,6 @@ def release_form():
         qty = int(request.form['qty'])
         equipment_name = request.form['equipment']
 
-        # Do NOT deduct stock or create Equipment rows here anymore.
         # Create the request as 'pending' for staff approval.
         form = ReleaseForm(
             program=request.form['program'],
@@ -294,7 +428,7 @@ def release_form():
             date_needed=request.form['date_needed'],
             instructor=request.form['instructor'],
             instructor_signature=request.form['instructor_signature'],
-            qty=qty,  # model stores as string, but we keep value numeric for logic elsewhere
+            qty=qty,
             equipment=equipment_name,
             specs=request.form['specs'],
             received_by=request.form['received_by'],
@@ -575,7 +709,6 @@ def decline_chemical(form_id):
 @role_required(['faculty'])
 def my_requests():
     uid = session.get('user_id')
-    # Forms the current faculty submitted (new fields added in models)
     equipment_reqs = ReleaseForm.query.filter_by(submitted_by=uid).order_by(ReleaseForm.submitted_at.desc()).all()
     chemical_reqs = ChemicalForm.query.filter_by(submitted_by=uid).order_by(ChemicalForm.submitted_at.desc()).all()
     return render_template('my_requests.html',
@@ -593,7 +726,6 @@ def _can_view_receipt(form_owner_id: int) -> bool:
 @login_required
 def receipt_equipment(form_id):
     form = ReleaseForm.query.get_or_404(form_id)
-    # Allow if owner (faculty) or staff/admin
     owner_id = form.submitted_by or 0
     if not _can_view_receipt(owner_id):
         abort(403)
@@ -622,10 +754,8 @@ def view_submitted_forms():
 @login_required
 @role_required(['admin'])
 def view_equipment_forms():
-    # Base: approved only
     base = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
 
-    # Filters
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
 
@@ -638,7 +768,6 @@ def view_equipment_forms():
         search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
     )
 
-    # Show newest first (by submitted_at if present; else by id)
     forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
 
     return render_template('submitted_equipment.html',
@@ -672,13 +801,11 @@ def view_chemical_forms():
 @login_required
 @role_required(['admin'])
 def view_damage_forms():
-    # Damage forms have no approval flow; show all
     base = DamageForm.query.all()
 
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
 
-    # For date, we’ll reuse the 'date' field
     forms = _filter_forms(
         base,
         q=q,
@@ -687,7 +814,6 @@ def view_damage_forms():
         date_attr='date',
         search_fields=['id', 'name', 'material_name', 'specification', 'price', 'action_taken']
     )
-    # no submitted_at; sort by id desc as a simple proxy
     forms.sort(key=lambda f: f.id, reverse=True)
 
     return render_template('submitted_damage.html',
@@ -849,6 +975,366 @@ def export_damage_pdf():
     filename = "damage_reports.pdf"
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": f"attachment; filename={filename}"})
+
+# -------------------------
+# PREDICTIVE BOARD (Admin/Staff)
+# -------------------------
+@app.route('/predictive')
+@login_required
+@role_required(['admin', 'staff'])
+def predictive_board():
+    # Query params
+    q = (request.args.get('q') or '').strip().lower()
+    horizon_days = request.args.get('horizon', '').strip()
+    try:
+        horizon_days = int(horizon_days) if horizon_days else 30
+        if horizon_days <= 0:
+            horizon_days = 30
+    except ValueError:
+        horizon_days = 30
+
+    recent_days = request.args.get('recent', '').strip()
+    try:
+        recent_days = int(recent_days) if recent_days else 90
+        if recent_days <= 0:
+            recent_days = 90
+    except ValueError:
+        recent_days = 90
+
+    today = datetime.utcnow()
+    window_start = today - timedelta(days=recent_days)
+
+    # Collect usage from approved equipment forms
+    usage = _collect_approved_equipment_usage()
+
+    # Build item universe (inventory items + any items that appear in usage even if not in inventory)
+    inv_by_name = {li.name: li for li in LabItem.query.all()}
+    names = set(inv_by_name.keys()) | set(usage.keys())
+
+    items_out = []
+    total_forecast = 0
+    low_stock_count = 0
+    at_risk_count = 0
+
+    # Monthly trend (overall) for last 6 months (equipment usage total qty)
+    month_keys = _last_n_month_keys(6, today=today)
+    overall_trend = {k: 0 for k in month_keys}
+    per_item_trend = {name: {k: 0 for k in month_keys} for name in names}
+
+    for name, pts in usage.items():
+        for dt, qty in pts:
+            key = f"{dt.year:04d}-{dt.month:02d}"
+            if key in overall_trend:
+                overall_trend[key] += qty
+                per_item_trend[name][key] += qty
+
+    # Build per-item forecast rows
+    for name in sorted(names):
+        # Search filter on name
+        if q and q not in (name or "").lower():
+            continue
+
+        li = inv_by_name.get(name)
+        stock = li.stock if li else 0
+
+        pts = usage.get(name, [])
+        pts_recent = [(dt, qty) for (dt, qty) in pts if dt >= window_start]
+        daily = _daily_series_from_points(pts_recent, window_start, today) if pts_recent else {}
+        last_90_total = sum(daily.values()) if daily else 0
+
+        forecast, reorder_point = _forecast_simple(daily, horizon_days=horizon_days, lead_time_days=7)
+        status, badge = _status_from(stock, reorder_point, forecast)
+
+        if stock <= 3:
+            low_stock_count += 1
+        if status in ("Reorder", "At Risk", "Stockout"):
+            at_risk_count += 1
+        total_forecast += forecast
+
+        items_out.append({
+            "name": name,
+            "stock": stock,
+            "last_window_total": last_90_total,
+            "forecast": forecast,
+            "reorder_point": reorder_point,
+            "status": status,
+            "badge": badge,
+        })
+
+    # Sort items: risk first then highest forecast
+    risk_rank = {"Stockout": 3, "Reorder": 2, "At Risk": 1, "OK": 0}
+    items_out.sort(key=lambda r: (risk_rank.get(r["status"], 0), r["forecast"]), reverse=True)
+
+    # Predictive summary
+    summary = {
+        "total_items": len(items_out),
+        "low_stock_count": low_stock_count,
+        "at_risk_count": at_risk_count,
+        "forecast_sum": total_forecast,
+        "horizon_days": horizon_days,
+        "recent_days": recent_days,
+    }
+
+    # Top 3 items by total trend over last 6 months for charts
+    item_totals_6m = []
+    for name in names:
+        total6 = sum(per_item_trend.get(name, {}).get(k, 0) for k in month_keys)
+        if total6 > 0:
+            item_totals_6m.append((name, total6))
+    item_totals_6m.sort(key=lambda x: x[1], reverse=True)
+    top_items_for_chart = [n for (n, _) in item_totals_6m[:3]]
+
+    # ----------- Top cards (global counts) -----------
+    total_approved_equipment = ReleaseForm.query.filter(ReleaseForm.status == 'approved').count()
+    total_approved_chemicals = ChemicalForm.query.filter(ChemicalForm.status == 'approved').count()
+    active_borrowed = Equipment.query.filter(Equipment.is_returned == False).count()  # noqa: E712
+    instr_eq = [f.instructor.strip() for f in ReleaseForm.query.filter_by(status='approved').all() if (f.instructor or '').strip()]
+    instr_ch = [f.instructor.strip() for f in ChemicalForm.query.filter_by(status='approved').all() if (f.instructor or '').strip()]
+    unique_borrowers = len(set(instr_eq + instr_ch))
+
+    return render_template(
+        'predictive_board.html',
+        summary=summary,
+        items=items_out,
+        months=month_keys,
+        overall_trend=[overall_trend[k] for k in month_keys],
+        per_item_trend={n: [per_item_trend[n][k] for k in month_keys] for n in top_items_for_chart},
+        top_items_for_chart=top_items_for_chart,
+        q=(request.args.get('q') or ''),
+        horizon=str(horizon_days),
+        recent=str(recent_days),
+        # top cards
+        total_approved_equipment=total_approved_equipment,
+        total_approved_chemicals=total_approved_chemicals,
+        active_borrowed=active_borrowed,
+        unique_borrowers=unique_borrowers
+    )
+
+# -------- Optional JSON for predictive board --------
+@app.route('/predictive-data')
+@login_required
+@role_required(['admin', 'staff'])
+def predictive_data():
+    tab = (request.args.get('tab') or 'equipment').strip().lower()
+    q = (request.args.get('q') or '').strip().lower()
+
+    # Top cards
+    total_approved_equipment = ReleaseForm.query.filter(ReleaseForm.status == 'approved').count()
+    total_approved_chemicals = ChemicalForm.query.filter(ChemicalForm.status == 'approved').count()
+    active_borrowed = Equipment.query.filter(Equipment.is_returned == False).count()  # noqa: E712
+    instr_eq = [f.instructor.strip() for f in ReleaseForm.query.filter_by(status='approved').all() if (f.instructor or '').strip()]
+    instr_ch = [f.instructor.strip() for f in ChemicalForm.query.filter_by(status='approved').all() if (f.instructor or '').strip()]
+    unique_borrowers = len(set(instr_eq + instr_ch))
+
+    # Filters for table
+    month, year, month_i, year_i = _get_month_year_args()
+
+    rows = []
+    if tab == 'chemicals':
+        base = ChemicalForm.query.filter(ChemicalForm.status == 'approved').all()
+        forms = _filter_forms(
+            base, q=q, month=month_i, year=year_i,
+            date_attr='date_needed',
+            search_fields=['id', 'program', 'course_code', 'chemical_name', 'volume_needed', 'instructor', 'ref_code']
+        )
+        forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+        for f in forms:
+            rows.append({
+                "id": f.id,
+                "ref": f.ref_code or "",
+                "program": f.program,
+                "course": f.course_code,
+                "name": f.chemical_name,
+                "qty": f.volume_needed,
+                "date_needed": f.date_needed,
+                "instructor": f.instructor
+            })
+    else:
+        base = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
+        forms = _filter_forms(
+            base, q=q, month=month_i, year=year_i,
+            date_attr='date_needed',
+            search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
+        )
+        forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+        for f in forms:
+            rows.append({
+                "id": f.id,
+                "ref": f.ref_code or "",
+                "program": f.program,
+                "course": f.course,
+                "name": f.equipment,
+                "qty": f.qty,
+                "date_needed": f.date_needed,
+                "instructor": f.instructor
+            })
+
+    # 6-month trends
+    month_keys = _last_n_month_keys(6)
+    # Equipment trend by approved quantity
+    eq_per_month = {k: 0 for k in month_keys}
+    for f in ReleaseForm.query.filter_by(status='approved').all():
+        dt = _parse_date_soft(f.date_needed or "")
+        if not dt:
+            continue
+        key = f"{dt.year:04d}-{dt.month:02d}"
+        if key in eq_per_month:
+            try:
+                eq_per_month[key] += int(f.qty)
+            except Exception:
+                eq_per_month[key] += 0
+
+    # Chemical trend by approved count
+    ch_per_month = {k: 0 for k in month_keys}
+    for f in ChemicalForm.query.filter_by(status='approved').all():
+        dt = _parse_date_soft(f.date_needed or "")
+        if not dt:
+            continue
+        key = f"{dt.year:04d}-{dt.month:02d}"
+        if key in ch_per_month:
+            ch_per_month[key] += 1
+
+    # Top borrowed equipment (last 6 months by qty)
+    six_months_ago = datetime.utcnow() - timedelta(days=30*6)
+    eq_counter = Counter()
+    for f in ReleaseForm.query.filter_by(status='approved').all():
+        dt = _parse_date_soft(f.date_needed or "")
+        if not dt or dt < six_months_ago:
+            continue
+        try:
+            qty = int(f.qty)
+        except Exception:
+            qty = 0
+        eq_counter[f.equipment] += qty
+    top_borrowed = [{"name": n, "qty": qv} for n, qv in eq_counter.most_common(10)]
+
+    return jsonify({
+        "cards": {
+            "total_approved_equipment": total_approved_equipment,
+            "total_approved_chemicals": total_approved_chemicals,
+            "active_borrowed": active_borrowed,
+            "unique_borrowers": unique_borrowers
+        },
+        "table": {
+            "tab": tab,
+            "rows": rows
+        },
+        "trends": {
+            "months": month_keys,
+            "equipment": [eq_per_month[k] for k in month_keys],
+            "chemicals": [ch_per_month[k] for k in month_keys]
+        },
+        "top_borrowed_equipment": top_borrowed
+    })
+
+# Export Predictive CSV
+@app.route('/export-predictive-csv')
+@login_required
+@role_required(['admin', 'staff'])
+def export_predictive_csv():
+    q = (request.args.get('q') or '').strip().lower()
+    try:
+        horizon_days = int(request.args.get('horizon', '30'))
+    except ValueError:
+        horizon_days = 30
+    try:
+        recent_days = int(request.args.get('recent', '90'))
+    except ValueError:
+        recent_days = 90
+
+    today = datetime.utcnow()
+    window_start = today - timedelta(days=recent_days)
+    usage = _collect_approved_equipment_usage()
+    inv_by_name = {li.name: li for li in LabItem.query.all()}
+    names = set(inv_by_name.keys()) | set(usage.keys())
+
+    rows = [["Item", "Stock", f"Last_{recent_days}d_Usage", f"Forecast_{horizon_days}d", "Reorder_Point", "Status"]]
+    for name in sorted(names):
+        if q and q not in (name or "").lower():
+            continue
+        stock = (inv_by_name.get(name).stock if inv_by_name.get(name) else 0)
+        pts_recent = [(dt, qty) for (dt, qty) in usage.get(name, []) if dt >= window_start]
+        daily = _daily_series_from_points(pts_recent, window_start, today) if pts_recent else {}
+        last_total = sum(daily.values()) if daily else 0
+        forecast, rp = _forecast_simple(daily, horizon_days=horizon_days, lead_time_days=7)
+        status, _ = _status_from(stock, rp, forecast)
+        rows.append([name, stock, last_total, forecast, rp, status])
+
+    csv_content = "\n".join([",".join(map(str, row)) for row in rows])
+    return Response(csv_content, mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment;filename=predictive_board.csv"})
+
+# Export Predictive PDF
+@app.route('/export-predictive-pdf')
+@login_required
+@role_required(['admin', 'staff'])
+def export_predictive_pdf():
+    try:
+        from weasyprint import HTML
+    except Exception as e:
+        flash(f"WeasyPrint not available: {e}", "danger")
+        return redirect(url_for('predictive_board'))
+
+    q = (request.args.get('q') or '').strip().lower()
+    try:
+        horizon_days = int(request.args.get('horizon', '30'))
+    except ValueError:
+        horizon_days = 30
+    try:
+        recent_days = int(request.args.get('recent', '90'))
+    except ValueError:
+        recent_days = 90
+
+    # Recompute data (same as in /predictive)
+    today = datetime.utcnow()
+    window_start = today - timedelta(days=recent_days)
+    usage = _collect_approved_equipment_usage()
+    inv_by_name = {li.name: li for li in LabItem.query.all()}
+    names = set(inv_by_name.keys()) | set(usage.keys())
+
+    items_out = []
+    total_forecast = 0
+    low_stock_count = 0
+    at_risk_count = 0
+    for name in sorted(names):
+        if q and q not in (name or "").lower():
+            continue
+        li = inv_by_name.get(name)
+        stock = li.stock if li else 0
+        pts_recent = [(dt, qty) for (dt, qty) in usage.get(name, []) if dt >= window_start]
+        daily = _daily_series_from_points(pts_recent, window_start, today) if pts_recent else {}
+        last_total = sum(daily.values()) if daily else 0
+        forecast, rp = _forecast_simple(daily, horizon_days=horizon_days, lead_time_days=7)
+        status, badge = _status_from(stock, rp, forecast)
+        if stock <= 3:
+            low_stock_count += 1
+        if status in ("Reorder", "At Risk", "Stockout"):
+            at_risk_count += 1
+        total_forecast += forecast
+        items_out.append({
+            "name": name, "stock": stock, "last_window_total": last_total,
+            "forecast": forecast, "reorder_point": rp, "status": status, "badge": badge
+        })
+
+    items_out.sort(key=lambda r: ({"Stockout": 3, "Reorder": 2, "At Risk": 1, "OK": 0}.get(r["status"], 0), r["forecast"]), reverse=True)
+    summary = {
+        "total_items": len(items_out),
+        "low_stock_count": low_stock_count,
+        "at_risk_count": at_risk_count,
+        "forecast_sum": total_forecast,
+        "horizon_days": horizon_days,
+        "recent_days": recent_days,
+    }
+
+    html_str = render_template(
+        'pdf_predictive.html',
+        summary=summary,
+        items=items_out,
+        generated_at=datetime.utcnow()
+    )
+    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    return Response(pdf, mimetype="application/pdf",
+                    headers={"Content-Disposition": "attachment; filename=predictive_board.pdf"})
 
 # -------------------------
 # User Management -> admin

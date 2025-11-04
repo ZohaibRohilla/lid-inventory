@@ -1,16 +1,18 @@
-from app import db, User, app
+# create_users.py
+from models import db, User
+from app import app
+from datetime import datetime
 
 with app.app_context():
-    # Create LID Head
-    lid_head = User(username="admin", role="lid_head")
-    lid_head.set_password("password123")  # change password if you want
-    db.session.add(lid_head)
+    if not User.query.filter_by(username='admin').first():
+        u = User(username='admin', email='admin@example.com', role='admin')
+        u.set_password('admin123')               # change this later!
+        # important: initial approval fields
+        u.status = 'approved'
+        u.created_at = datetime.utcnow()
+        db.session.add(u)
+        db.session.commit()
+        print("Seeded admin user (admin / admin123)")
+    else:
+        print("Admin already exists.")
 
-    # Create Lab Staff
-    lab_staff = User(username="staff", role="lab_staff")
-    lab_staff.set_password("staff123")  # change password if you want
-    db.session.add(lab_staff)
-
-    db.session.commit()
-
-print("staff123LID Head and Lab Staff accounts created successfully.")

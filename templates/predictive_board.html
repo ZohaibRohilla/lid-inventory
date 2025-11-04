@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% block title %}Predictive Board{% endblock %}
+
+{% block content %}
+<style>
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+  .kpi{font-size:26px;font-weight:800;margin-top:4px}
+  .muted{color:#6b7280;font-size:12px}
+  .toolbar{display:flex;gap:8px;align-items:center;margin:8px 0 12px;flex-wrap:wrap}
+  .btn{padding:8px 12px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;cursor:pointer}
+  .btn.active{background:#111827;color:#fff;border-color:#111827}
+  .input{padding:8px 10px;border:1px solid #e5e7eb;border-radius:10px}
+  .tablewrap{background:#fff;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden}
+  table{width:100%;border-collapse:collapse}
+  thead th{background:#0a0a0a;color:#fff;text-align:left;padding:10px 12px}
+  tbody td{border-top:1px solid #f1f5f9;padding:10px 12px}
+  tbody tr:hover{background:#f9fafb}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  .panel{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+</style>
+
+<!-- TOP CARDS (rendered immediately from server) -->
+<div class="grid">
+  <div class="card">
+    <div>Total Approved (Equipment)</div>
+    <div id="kpi-eq" class="kpi">{{ total_approved_equipment or 0 }}</div>
+    <div class="muted">Approved equipment requests to date</div>
+  </div>
+  <div class="card">
+    <div>Total Approved (Chemicals)</div>
+    <div id="kpi-ch" class="kpi">{{ total_approved_chemicals or 0 }}</div>
+    <div class="muted">Approved chemical requests to date</div>
+  </div>
+  <div class="card">
+    <div>Active Borrowed Items</div>
+    <div id="kpi-active" class="kpi">{{ active_borrowed or 0 }}</div>
+    <div class="muted">Currently checked-out (not returned)</div>
+  </div>
+  <div class="card">
+    <div>Unique Borrowers</div>
+    <div id="kpi-uniq" class="kpi">{{ unique_borrowers or 0 }}</div>
+    <div class="muted">Distinct instructors on approved records</div>
+  </div>
+</div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <button class="btn active" id="tab-eq" data-tab="equipment">Equipment</button>
+  <button class="btn" id="tab-ch" data-tab="chemicals">Chemicals</button>
+  <input class="input" id="q" placeholder="Search (ID, Ref, Program, Course/Code, Name, Instructor)" />
+  <input class="input" id="month" type="number" min="1" max="12" placeholder="Month" />
+  <input class="input" id="year" type="number" min="1900" max="2100" placeholder="Year" />
+  <button class="btn" id="apply">Apply</button>
+  <button class="btn" id="reset">Reset</button>
+</div>
+
+<!-- TABLE -->
+<div class="tablewrap">
+  <table>
+    <thead id="thead">
+      <tr id="thead-row"></tr>
+    </thead>
+    <tbody id="tbody">
+      <tr><td class="muted" colspan="8">Loading…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="row">
+  <div class="panel">
+    <div style="margin-bottom:8px;">Monthly Trends (Approved)</div>
+    <canvas id="trendChart" height="120"></canvas>
+  </div>
+  <div class="panel">
+    <div style="margin-bottom:8px;">Top Borrowed Equipment (Last 6 Months)</div>
+    <canvas id="topEqChart" height="120"></canvas>
+  </div>
+</div>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  const el = (id)=>document.getElementById(id);
+  const qs = (s)=>document.querySelector(s);
+
+  // Tabs
+  let currentTab = 'equipment';
+  el('tab-eq').onclick = () => setTab('equipment');
+  el('tab-ch').onclick = () => setTab('chemicals');
+
+  function setTab(tab){
+    currentTab = tab;
+    el('tab-eq').classList.toggle('active', tab==='equipment');
+    el('tab-ch').classList.toggle('active', tab==='chemicals');
+    loadData();
+  }
+
+  // Filters
+  el('apply').onclick = ()=> loadData();
+  el('reset').onclick = ()=>{
+    el('q').value=''; el('month').value=''; el('year').value='';
+    loadData();
+  };
+
+  // Table headers for each tab
+  function setHeaders(){
+    const row = el('thead-row');
+    row.innerHTML = '';
+    const cols = (currentTab==='chemicals')
+      ? ['ID','Reference','Program','Course Code','Chemical','Qty/Volume','Date Needed','Instructor']
+      : ['ID','Reference','Program','Course','Equipment','Qty','Date Needed','Instructor'];
+    cols.forEach(c=>{
+      const th=document.createElement('th'); th.textContent=c; row.appendChild(th);
+    });
+  }
+
+  // Fill table
+  function fillTable(rows){
+    const tb = el('tbody');
+    tb.innerHTML = '';
+    if(!rows.length){
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 8; td.className='muted'; td.textContent='No data found.';
+      tr.appendChild(td); tb.appendChild(tr); return;
+    }
+    rows.forEach(r=>{
+      const tr = document.createElement('tr');
+      const cells = (currentTab==='chemicals')
+        ? [r.id, r.ref, r.program, r.course, r.name, r.qty, r.date_needed, r.instructor]
+        : [r.id, r.ref, r.program, r.course, r.name, r.qty, r.date_needed, r.instructor];
+      cells.forEach(v=>{
+        const td=document.createElement('td'); td.textContent = (v==null?'':v); tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }
+
+  // Charts
+  let trendChart, topEqChart;
+  function upsertTrend(months, eqSeries, chSeries){
+    const data = {
+      labels: months,
+      datasets: [
+        {label:'Equipment', data:eqSeries, tension:.25},
+        {label:'Chemicals', data:chSeries, tension:.25}
+      ]
+    };
+    if(trendChart){ trendChart.destroy(); }
+    trendChart = new Chart(el('trendChart'), { type:'line', data });
+  }
+  function upsertTopEq(items){
+    const labels = items.map(x=>x.name);
+    const data = items.map(x=>x.qty);
+    if(topEqChart){ topEqChart.destroy(); }
+    topEqChart = new Chart(el('topEqChart'), {
+      type:'bar',
+      data:{ labels, datasets:[{label:'Qty', data}] }
+    });
+  }
+
+  // Load JSON and render
+  async function loadData(){
+    setHeaders();
+    const q = encodeURIComponent(el('q').value || '');
+    const month = encodeURIComponent(el('month').value || '');
+    const year = encodeURIComponent(el('year').value || '');
+    const url = `/predictive-data?tab=${currentTab}&q=${q}&month=${month}&year=${year}`;
+    try{
+      const res = await fetch(url, {credentials:'same-origin'});
+      const json = await res.json();
+
+      // KPIs (keep these in sync with server)
+      el('kpi-eq').textContent = json.cards.total_approved_equipment ?? 0;
+      el('kpi-ch').textContent = json.cards.total_approved_chemicals ?? 0;
+      el('kpi-active').textContent = json.cards.active_borrowed ?? 0;
+      el('kpi-uniq').textContent = json.cards.unique_borrowers ?? 0;
+
+      // Table
+      fillTable(json.table.rows || []);
+
+      // Charts
+      upsertTrend(json.trends.months, json.trends.equipment, json.trends.chemicals);
+      upsertTopEq(json.top_borrowed_equipment || []);
+    }catch(e){
+      console.error(e);
+      const tb = el('tbody');
+      tb.innerHTML = '<tr><td class="muted" colspan="8">Failed to load data.</td></tr>';
+    }
+  }
+
+  // First load
+  setHeaders();
+  loadData();
+})();
+</script>
+{% endblock %}

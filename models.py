@@ -125,14 +125,30 @@ class DamageForm(db.Model):
 
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+
+    # Identity & auth
     username = db.Column(db.String(100), unique=True, nullable=False)
     password_hash = db.Column(db.String(200), nullable=False)
-    role = db.Column(db.String(50), nullable=False, default="faculty")  # 'admin' | 'staff' | 'faculty'
     email = db.Column(db.String(200), unique=True, nullable=True)
     faculty_number = db.Column(db.String(100), nullable=True)
+
+    # Role
+    role = db.Column(db.String(50), nullable=False, default="faculty")  # 'admin' | 'staff' | 'faculty'
+
+    # ---- account approval workflow ----
+    # New signups: status='pending'; admins decide (approved/declined)
+    status = db.Column(db.String(20), nullable=False, default="pending", index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    decided_by = db.Column(db.Integer, nullable=True)     # User id of the approver (admin)
+    decided_at = db.Column(db.DateTime, nullable=True)
+    decision_notes = db.Column(db.String(255), nullable=True)
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+    @property
+    def is_approved(self) -> bool:
+        return (self.status or "").lower() == "approved"

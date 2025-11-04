@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <title>{% block title %}LID Inventory System{% endblock %}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Chart.js for Predictive Board charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root{
       --brand-yellow:#f6c223;  /* header color from the mock */
@@ -183,7 +185,7 @@
               class="{% if request.endpoint == 'my_requests' %}active{% endif %}">My Requests</a>
           {% endif %}
 
-          {# STAFF: inventory + borrowed + damage form + approvals #}
+          {# STAFF: inventory + borrowed + damage form + approvals + predictive #}
           {% if session.get('role') == 'staff' %}
             <a href="{{ url_for('view_inventory') }}"
                class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
@@ -193,9 +195,11 @@
                class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
             <a href="{{ url_for('approvals_dashboard') }}"
                class="{% if request.endpoint == 'approvals_dashboard' %}active{% endif %}">Form Approvals</a>
+            <a href="{{ url_for('predictive_board') }}"
+               class="{% if request.endpoint == 'predictive_board' %}active{% endif %}">Predictive Board</a>
           {% endif %}
 
-          {# ADMIN: inventory + borrowed + reports #}
+          {# ADMIN: inventory + borrowed + reports + predictive #}
           {% if session.get('role') == 'admin' %}
             <a href="{{ url_for('view_inventory') }}"
                class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
@@ -205,6 +209,10 @@
                class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
             <a href="{{ url_for('user_management') }}"
                class="{% if request.endpoint == 'user_management' %}active{% endif %}">User Management</a>
+            <a href="{{ url_for('predictive_board') }}"
+               class="{% if request.endpoint == 'predictive_board' %}active{% endif %}">Predictive Board</a>
+            <a href="{{ url_for('pending_accounts') }}"
+              class="{% if request.endpoint == 'pending_accounts' %}active{% endif %}">Pending Accounts</a>
           {% endif %}
         </nav>
       </aside>
@@ -225,3 +233,4 @@
 
 </body>
 </html>
+
