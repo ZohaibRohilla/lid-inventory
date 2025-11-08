@@ -16,13 +16,13 @@
   }
   tbody td{ padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top; }
   tbody tr:hover{ background:#f9fafb; }
-  .actions{ display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .actions{ display:flex; flex-direction:column; gap:6px; }
   .btn{
     display:inline-block; padding:6px 10px; border-radius:10px; text-decoration:none; font-weight:600; font-size:13px; border:0; cursor:pointer;
   }
   .approve{ background:#16a34a; color:#fff; }
   .decline{ background:#dc2626; color:#fff; }
-  .reason{ width:180px; padding:6px 8px; border:1px solid #e5e7eb; border-radius:8px; font-size:13px; }
+  .reason{ width:100%; padding:6px 8px; border:1px solid #e5e7eb; border-radius:8px; font-size:13px; margin-top:4px; }
   .muted{ color:#6b7280; }
 </style>
 
@@ -60,9 +60,10 @@
                 <form method="POST" action="{{ url_for('approve_equipment', form_id=f.id) }}">
                   <button class="btn approve" type="submit">Approve</button>
                 </form>
+
                 <!-- Decline with optional reason -->
                 <form method="POST" action="{{ url_for('decline_equipment', form_id=f.id) }}">
-                  <input class="reason" name="reason" placeholder="Reason (optional)">
+                  <textarea class="reason" name="reason" rows="2" placeholder="Reason (optional)"></textarea>
                   <button class="btn decline" type="submit">Decline</button>
                 </form>
               </div>
@@ -105,9 +106,10 @@
                 <form method="POST" action="{{ url_for('approve_chemical', form_id=f.id) }}">
                   <button class="btn approve" type="submit">Approve</button>
                 </form>
+
                 <!-- Decline with optional reason -->
                 <form method="POST" action="{{ url_for('decline_chemical', form_id=f.id) }}">
-                  <input class="reason" name="reason" placeholder="Reason (optional)">
+                  <textarea class="reason" name="reason" rows="2" placeholder="Reason (optional)"></textarea>
                   <button class="btn decline" type="submit">Decline</button>
                 </form>
               </div>

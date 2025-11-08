@@ -404,16 +404,28 @@ def delete_item(item_id):
 @role_required(['faculty'])
 def release_form():
     if request.method == 'POST':
+        # Basic required fields
         if not request.form['program'] or not request.form['course'] or not request.form['equipment']:
             flash("Program, Course, and Equipment are required fields.", "danger")
             return redirect('/release-form')
 
+        # Positive qty
         if not request.form['qty'].isdigit() or int(request.form['qty']) <= 0:
             flash("Quantity must be a positive number.", "danger")
             return redirect('/release-form')
 
         qty = int(request.form['qty'])
-        equipment_name = request.form['equipment']
+        equipment_name = (request.form['equipment'] or "").strip()
+
+        # ✅ TASK 2: Must exist in inventory
+        inv_item = LabItem.query.filter(LabItem.name.ilike(equipment_name)).first()
+        if not inv_item:
+            flash(
+                "This equipment isn't in the inventory yet. "
+                "Please pick an existing item or ask staff to add it first.",
+                "danger"
+            )
+            return redirect('/release-form')
 
         # Create the request as 'pending' for staff approval.
         form = ReleaseForm(
@@ -660,6 +672,7 @@ def decline_equipment(form_id):
 
     reason = (request.form.get('reason') or '').strip()
     form.status = 'declined'
+    form.decision_notes = reason
     form.decided_by = session.get('user_id')
     form.decided_at = datetime.utcnow()
     db.session.commit()
@@ -695,6 +708,7 @@ def decline_chemical(form_id):
 
     reason = (request.form.get('reason') or '').strip()
     form.status = 'declined'
+    form.decision_notes = reason
     form.decided_by = session.get('user_id')
     form.decided_at = datetime.utcnow()
     db.session.commit()

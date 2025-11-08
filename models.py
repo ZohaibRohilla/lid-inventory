@@ -50,6 +50,7 @@ class ReleaseForm(db.Model):
                                 backref='submitted_release_forms')
     decider = db.relationship('User', foreign_keys=[decided_by],
                               backref='decided_release_forms')
+    decision_notes = db.Column(db.String(255), nullable=True)
 
 class LabItem(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -105,6 +106,7 @@ class ChemicalForm(db.Model):
                                 backref='submitted_chemical_forms')
     decider = db.relationship('User', foreign_keys=[decided_by],
                               backref='decided_chemical_forms')
+    decision_notes = db.Column(db.String(255), nullable=True)
 
 class DamageForm(db.Model):
     id = db.Column(db.Integer, primary_key=True)
