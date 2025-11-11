@@ -404,30 +404,23 @@ def delete_item(item_id):
 @role_required(['faculty'])
 def release_form():
     if request.method == 'POST':
-        # Basic required fields
         if not request.form['program'] or not request.form['course'] or not request.form['equipment']:
             flash("Program, Course, and Equipment are required fields.", "danger")
             return redirect('/release-form')
 
-        # Positive qty
         if not request.form['qty'].isdigit() or int(request.form['qty']) <= 0:
             flash("Quantity must be a positive number.", "danger")
             return redirect('/release-form')
 
         qty = int(request.form['qty'])
-        equipment_name = (request.form['equipment'] or "").strip()
+        equipment_name = (request.form['equipment'] or '').strip()
 
-        # ✅ TASK 2: Must exist in inventory
-        inv_item = LabItem.query.filter(LabItem.name.ilike(equipment_name)).first()
-        if not inv_item:
-            flash(
-                "This equipment isn't in the inventory yet. "
-                "Please pick an existing item or ask staff to add it first.",
-                "danger"
-            )
+        # ✅ HARD VALIDATION: equipment must exist in inventory
+        lab_item = LabItem.query.filter_by(name=equipment_name).first()
+        if not lab_item:
+            flash("Selected equipment is not in the inventory. Please choose an item from the suggestions.", "danger")
             return redirect('/release-form')
 
-        # Create the request as 'pending' for staff approval.
         form = ReleaseForm(
             program=request.form['program'],
             course=request.form['course'],
@@ -1407,6 +1400,31 @@ def update_role():
 def borrowed_equipment():
     items = Equipment.query.filter_by(is_returned=False).all()
     return render_template('borrowed_equipment.html', items=items)
+
+@app.route('/inventory/suggest')
+@login_required
+def inventory_suggest():
+    """
+    Return up to 10 equipment suggestions matching ?q=...
+    Includes zero-stock items; sorts in-stock first, then name.
+    JSON: [{name: "...", stock: 3}, ...]
+    """
+    q = (request.args.get('q') or '').strip().lower()
+    items = LabItem.query.all()
+
+    def matches(li):
+        if not q:
+            return True
+        return q in (li.name or '').lower()
+
+    filtered = [li for li in items if matches(li)]
+
+    # sort: in-stock first (stock>0), then alphabetically
+    filtered.sort(key=lambda li: ((li.stock or 0) <= 0, (li.name or '').lower()))
+
+    # cap results
+    out = [{"name": li.name, "stock": int(li.stock or 0)} for li in filtered[:10]]
+    return jsonify(out)
 
 if __name__ == '__main__':
     app.run(debug=True)

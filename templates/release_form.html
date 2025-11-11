@@ -33,6 +33,9 @@
   }
   .input:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
 
+  .hint{ display:block; margin-top:6px; font-size:12px; color:#6b7280; }
+  .hint.warn{ color:#9a3412; }
+
   .actions{ margin-top:16px; display:flex; gap:8px; }
   .btn-primary, .btn-secondary{
     padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb; cursor:pointer; text-decoration:none;
@@ -128,8 +131,12 @@
             <input class="input" name="qty" type="number" min="1" required placeholder="1">
           </div>
           <div class="field">
-            <label>Equipment / Materials</label>
-            <input class="input" name="equipment" required placeholder="e.g., Microscope">
+            <label for="equipment">Equipment / Materials</label>
+            <!-- Datalist-enabled input -->
+            <input id="equipment" class="input" name="equipment" type="text" list="equip-list"
+                   required placeholder="Start typing to search…">
+            <datalist id="equip-list"></datalist>
+            <small id="equip-hint" class="hint"></small>
           </div>
           <div class="field">
             <label>Trademark / Specification</label>
@@ -137,7 +144,7 @@
           </div>
         </div>
 
-        <!-- Optional additional rows; duplicate as needed or add JS to append rows
+        <!-- Optional additional rows (kept as comments)
         <div class="grid three">
           <div class="field"><input class="input" name="qty_2" type="number" min="1" placeholder="1"></div>
           <div class="field"><input class="input" name="equipment_2" placeholder="Equipment / Materials"></div>
@@ -192,4 +199,71 @@
     </div>
   </form>
 </div>
+
+<!-- Typeahead: fetch(/inventory/suggest?q=...) + enforce selection -->
+<script>
+(function(){
+  const inputEl = document.getElementById('equipment');
+  const listEl  = document.getElementById('equip-list');
+  const hintEl  = document.getElementById('equip-hint');
+  let lastNames = new Set();
+  let t = null;
+
+  function updateHint(){
+    const v = (inputEl.value || '').trim();
+    const opt = Array.from(listEl.options).find(o => o.value === v);
+    if (opt && opt.getAttribute('data-out') === '1') {
+      hintEl.textContent = 'Selected item is currently out of stock.';
+      hintEl.classList.add('warn');
+    } else {
+      hintEl.textContent = '';
+      hintEl.classList.remove('warn');
+    }
+  }
+
+  function fetchSuggest(q){
+    fetch(`/inventory/suggest?q=${encodeURIComponent(q)}`, {credentials:'same-origin'})
+      .then(r => r.json())
+      .then(data => {
+        listEl.innerHTML = '';
+        lastNames = new Set();
+        data.forEach(it => {
+          const opt = document.createElement('option');
+          opt.value = it.name;
+          opt.label = it.stock > 0 ? `${it.name} — stock ${it.stock}` : `${it.name} — out of stock`;
+          if (it.stock === 0) opt.setAttribute('data-out','1');
+          listEl.appendChild(opt);
+          lastNames.add(it.name);
+        });
+        updateHint();
+      })
+      .catch(()=>{ /* ignore */ });
+  }
+
+  // Debounced typeahead
+  inputEl.addEventListener('input', (e) => {
+    const q = e.target.value || '';
+    clearTimeout(t);
+    t = setTimeout(() => fetchSuggest(q), 150);
+  });
+
+  inputEl.addEventListener('change', updateHint);
+
+  // Validate selection against suggestions on submit
+  const form = inputEl.closest('form');
+  if (form) {
+    form.addEventListener('submit', (e) => {
+      const v = (inputEl.value || '').trim();
+      if (!lastNames.has(v)) {
+        e.preventDefault();
+        alert('Please choose an equipment from the suggestions.');
+        inputEl.focus();
+      }
+    });
+  }
+
+  // Initial populate
+  fetchSuggest('');
+})();
+</script>
 {% endblock %}
