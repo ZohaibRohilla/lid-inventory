@@ -6,13 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <!-- Chart.js for Predictive Board charts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Font Awesome for bell icon -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <style>
     :root{
-      --brand-yellow:#f6c223;  /* header color from the mock */
-      --sidebar-bg:#f3f4f6;    /* light gray */
-      --sidebar-item:#111827;  /* text */
+      --brand-yellow:#f6c223;
+      --sidebar-bg:#f3f4f6;
+      --sidebar-item:#111827;
       --sidebar-muted:#6b7280;
-      --sidebar-active:#eab308;/* active pill */
+      --sidebar-active:#eab308;
       --border:#e5e7eb;
       --card-bg:#ffffff;
       --radius:14px;
@@ -26,14 +28,11 @@
       color:#111827;
       background:#ffffff;
     }
-
     .app{
       display:grid;
       grid-template-rows: 64px 1fr;
       height:100vh;
     }
-
-    /* Header */
     .header{
       background:var(--brand-yellow);
       display:flex;
@@ -41,6 +40,7 @@
       padding: 0 18px;
       gap:14px;
       border-bottom:1px solid rgba(0,0,0,.06);
+      position: relative;
     }
     .logo{
       width:40px;
@@ -74,6 +74,62 @@
       color:#111827;
     }
     .logout:hover{background:#f9fafb}
+
+    /* Notification bell and panel styles */
+    .notification-container {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .notification-bell {
+      position: relative;
+      background: none;
+      border: none;
+      color: #111827;
+      cursor: pointer;
+      outline: none;
+      font-size: 1.5em;
+      margin-right: 0;
+    }
+    .notification-count {
+      position: absolute;
+      top: -6px;
+      right: -9px;
+      background: red;
+      color: white;
+      border-radius: 8px;
+      padding: 2px 5px;
+      font-size: 11px;
+      font-weight: bold;
+      z-index: 1500;
+    }
+    .notification-panel {
+      display: none;
+      position: absolute;
+      top: 46px;
+      right: 0;
+      width: 330px;
+      background: #fff;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 24px rgba(0,0,0,.14);
+      z-index: 1200;
+      padding: 14px;
+    }
+    .notification-panel h3 {
+      font-size: 1.1em;
+      margin-bottom: 10px;
+      margin-top:0;
+    }
+    .notification-item {
+      background: #f6c22315;
+      border-radius: 7px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #111827;
+    }
+    .notification-item:last-child { margin-bottom:0; }
 
     /* Main area */
     .main{
@@ -145,92 +201,119 @@
 </head>
 <body>
 
-  <div class="app">
-
-    <!-- Header -->
-    <header class="header">
-      <img class="logo" src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi Seal">
-      <div class="brand">
-        <div>
-          University of Santo Tomas – Legazpi
-          <small>Laboratory and Instrumentation Department</small>
-        </div>
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <img class="logo" src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi Seal">
+    <div class="brand">
+      <div>
+        University of Santo Tomas – Legazpi
+        <small>Laboratory and Instrumentation Department</small>
       </div>
-      <div class="spacer"></div>
-      <div class="userbox">
-        {% set r = (session.get('role') or '') %}
-        {% if r == 'lid_head' %}{% set r = 'admin' %}{% endif %}
-        {% if r == 'lab_staff' %}{% set r = 'staff' %}{% endif %}
-        {% if r %}<span>{{ r|replace('_',' ')|title }}</span>{% endif %}
-        <a class="logout" href="{{ url_for('logout') }}">Logout</a>
-      </div>
-    </header>
-
-    <!-- Sidebar + Content -->
-    <div class="main">
-      <aside class="sidebar">
-        <div class="section-title">Navigation</div>
-        <nav class="nav">
-          <!-- Homepage: everyone -->
-          <a href="{{ url_for('main_menu') }}"
-             class="{% if request.endpoint == 'main_menu' %}active{% endif %}">Homepage</a>
-
-          {# FACULTY: request forms only #}
-          {% if session.get('role') == 'faculty' %}
-            <a href="{{ url_for('release_form') }}"
-               class="{% if request.endpoint == 'release_form' %}active{% endif %}">Equipment Release Form</a>
-            <a href="{{ url_for('chemical_release_form') }}"
-               class="{% if request.endpoint == 'chemical_release_form' %}active{% endif %}">Chemical Release Form</a>
-            <a href="{{ url_for('my_requests') }}"
-              class="{% if request.endpoint == 'my_requests' %}active{% endif %}">My Requests</a>
-          {% endif %}
-
-          {# STAFF: inventory + borrowed + damage form + approvals + predictive #}
-          {% if session.get('role') == 'staff' %}
-            <a href="{{ url_for('view_inventory') }}"
-               class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
-            <a href="{{ url_for('borrowed_equipment') }}"
-               class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
-            <a href="{{ url_for('damage_form') }}"
-               class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
-            <a href="{{ url_for('approvals_dashboard') }}"
-               class="{% if request.endpoint == 'approvals_dashboard' %}active{% endif %}">Form Approvals</a>
-            <a href="{{ url_for('predictive_board') }}"
-               class="{% if request.endpoint == 'predictive_board' %}active{% endif %}">Predictive Board</a>
-          {% endif %}
-
-          {# ADMIN: inventory + borrowed + reports + predictive #}
-          {% if session.get('role') == 'admin' %}
-            <a href="{{ url_for('view_inventory') }}"
-               class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
-            <a href="{{ url_for('borrowed_equipment') }}"
-               class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
-            <a href="{{ url_for('view_submitted_forms') }}"
-               class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
-            <a href="{{ url_for('user_management') }}"
-               class="{% if request.endpoint == 'user_management' %}active{% endif %}">User Management</a>
-            <a href="{{ url_for('predictive_board') }}"
-               class="{% if request.endpoint == 'predictive_board' %}active{% endif %}">Predictive Board</a>
-            <a href="{{ url_for('pending_accounts') }}"
-              class="{% if request.endpoint == 'pending_accounts' %}active{% endif %}">Pending Accounts</a>
-          {% endif %}
-        </nav>
-      </aside>
-
-      <section class="content">
-        {% with messages = get_flashed_messages(with_categories=True) %}
-          {% if messages %}
-            {% for cat, msg in messages %}
-              <div class="flash {{ cat }}">{{ msg }}</div>
-            {% endfor %}
-          {% endif %}
-        {% endwith %}
-
-        {% block content %}{% endblock %}
-      </section>
     </div>
-  </div>
+    <div class="spacer"></div>
+    <!-- Bell and Panel in notification-container -->
+    <div class="notification-container">
+      <button class="notification-bell" id="notificationBell" aria-label="Notifications">
+        <i class="fa fa-bell"></i>
+        {% if notifications and notifications|length > 0 %}
+          <span class="notification-count">{{ notifications|length }}</span>
+        {% endif %}
+      </button>
+      <div class="notification-panel" id="notificationPanel">
+        <h3>Notifications</h3>
+        {% if notifications and notifications|length > 0 %}
+          {% for notif in notifications %}
+            <div class="notification-item">{{ notif }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="notification-item">No notifications.</div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="userbox">
+      {% set r = (session.get('role') or '') %}
+      {% if r == 'lid_head' %}{% set r = 'admin' %}{% endif %}
+      {% if r == 'lab_staff' %}{% set r = 'staff' %}{% endif %}
+      {% if r %}<span>{{ r|replace('_',' ')|title }}</span>{% endif %}
+      <a class="logout" href="{{ url_for('logout') }}">Logout</a>
+    </div>
+  </header>
+  <!-- Sidebar + Content -->
+  <div class="main">
+    <aside class="sidebar">
+      <div class="section-title">Navigation</div>
+      <nav class="nav">
+        <!-- Homepage: everyone -->
+        <a href="{{ url_for('main_menu') }}"
+           class="{% if request.endpoint == 'main_menu' %}active{% endif %}">Homepage</a>
 
+        {% if session.get('role') == 'faculty' %}
+          <a href="{{ url_for('release_form') }}"
+             class="{% if request.endpoint == 'release_form' %}active{% endif %}">Equipment Release Form</a>
+          <a href="{{ url_for('chemical_release_form') }}"
+             class="{% if request.endpoint == 'chemical_release_form' %}active{% endif %}">Chemical Release Form</a>
+          <a href="{{ url_for('my_requests') }}"
+             class="{% if request.endpoint == 'my_requests' %}active{% endif %}">My Requests</a>
+        {% endif %}
+
+        {% if session.get('role') == 'staff' %}
+          <a href="{{ url_for('view_inventory') }}"
+             class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
+          <a href="{{ url_for('borrowed_equipment') }}"
+             class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+          <a href="{{ url_for('damage_form') }}"
+             class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
+          <a href="{{ url_for('approvals_dashboard') }}"
+             class="{% if request.endpoint == 'approvals_dashboard' %}active{% endif %}">Form Approvals</a>
+          <a href="{{ url_for('predictive_board') }}"
+             class="{% if request.endpoint == 'predictive_board' %}active{% endif %}">Predictive Board</a>
+        {% endif %}
+
+        {% if session.get('role') == 'admin' %}
+          <a href="{{ url_for('view_inventory') }}"
+             class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
+          <a href="{{ url_for('borrowed_equipment') }}"
+             class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+          <a href="{{ url_for('view_submitted_forms') }}"
+             class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
+          <a href="{{ url_for('user_management') }}"
+             class="{% if request.endpoint == 'user_management' %}active{% endif %}">User Management</a>
+          <a href="{{ url_for('predictive_board') }}"
+             class="{% if request.endpoint == 'predictive_board' %}active{% endif %}">Predictive Board</a>
+          <a href="{{ url_for('pending_accounts') }}"
+             class="{% if request.endpoint == 'pending_accounts' %}active{% endif %}">Pending Accounts</a>
+        {% endif %}
+      </nav>
+    </aside>
+    <section class="content">
+      {% with messages = get_flashed_messages(with_categories=True) %}
+        {% if messages %}
+          {% for cat, msg in messages %}
+            <div class="flash {{ cat }}">{{ msg }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </section>
+  </div>
+</div>
+<!-- Notification Toggle Script -->
+<script>
+  const notificationBell = document.getElementById('notificationBell');
+  const notificationPanel = document.getElementById('notificationPanel');
+  if (notificationBell && notificationPanel) {
+    notificationBell.addEventListener('click', function(e) {
+      e.stopPropagation();
+      notificationPanel.style.display =
+        notificationPanel.style.display === 'block' ? 'none' : 'block';
+    });
+    document.addEventListener('click', function(e) {
+      if (!notificationBell.contains(e.target) && !notificationPanel.contains(e.target)) {
+        notificationPanel.style.display = 'none';
+      }
+    });
+  }
+</script>
 </body>
 </html>
-

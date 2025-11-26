@@ -3,15 +3,12 @@
 
 {% block content %}
 <style>
-  /* Three-frame layout (Left: Details | Middle: Equipment | Right: LID Staff) */
   .erf h2{ margin: 6px 0 14px; }
-
   .form-split{
     display:grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: 1fr 1fr;
     gap:18px;
   }
-
   .panel{
     background:#fff; border:1px solid #e5e7eb; border-radius:12px;
     padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
@@ -19,11 +16,9 @@
   .panel-title{
     font-weight:700; font-size:16px; margin:2px 0 12px;
   }
-
   .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
   .grid.one{ grid-template-columns: 1fr; }
   .grid.three{ grid-template-columns: 1fr 1fr 1fr; }
-
   .field label{
     display:block; font-size:14px; margin:8px 0 6px; color:#374151;
   }
@@ -32,10 +27,8 @@
     outline:none; transition:border-color .15s, box-shadow .15s; background:#fff;
   }
   .input:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
-
   .hint{ display:block; margin-top:6px; font-size:12px; color:#6b7280; }
   .hint.warn{ color:#9a3412; }
-
   .actions{ margin-top:16px; display:flex; gap:8px; }
   .btn-primary, .btn-secondary{
     padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb; cursor:pointer; text-decoration:none;
@@ -44,8 +37,6 @@
   .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
   .btn-primary:active{ transform:translateY(1px); }
   .btn-secondary{ background:#fff; color:#111827; }
-
-  /* Responsive: stack to single column on smaller screens */
   @media (max-width: 1280px){
     .form-split{ grid-template-columns:1fr; }
   }
@@ -53,14 +44,12 @@
 
 <div class="erf">
   <h2>Equipment Release Form</h2>
-
   <form method="POST" action="{{ url_for('release_form') }}">
     <div class="form-split">
 
       <!-- =================== LEFT: Basic Details =================== -->
       <div class="panel">
         <div class="panel-title">Basic Details</div>
-
         <div class="grid">
           <div class="field">
             <label>Program</label>
@@ -71,7 +60,6 @@
             <input class="input" name="course" required placeholder="Subject/Course">
           </div>
         </div>
-
         <div class="grid">
           <div class="field">
             <label>Title</label>
@@ -82,7 +70,6 @@
             <input class="input" name="section" placeholder="Grade/Year / Section / Block">
           </div>
         </div>
-
         <div class="grid">
           <div class="field">
             <label>Subject/Course Description</label>
@@ -93,7 +80,6 @@
             <input class="input" name="activity_no" placeholder="e.g., 3">
           </div>
         </div>
-
         <div class="grid three">
           <div class="field">
             <label>Schedule/Time</label>
@@ -108,7 +94,6 @@
             <input class="input" name="date_needed" type="date" required>
           </div>
         </div>
-
         <div class="grid">
           <div class="field">
             <label>Name of Requesting Instructor</label>
@@ -121,10 +106,9 @@
         </div>
       </div>
 
-      <!-- =================== MIDDLE: Equipment / Materials =================== -->
+      <!-- =================== RIGHT (now middle): Equipment / Materials =================== -->
       <div class="panel">
         <div class="panel-title">Equipment / Materials</div>
-
         <div class="grid three">
           <div class="field">
             <label>Qty.</label>
@@ -132,7 +116,6 @@
           </div>
           <div class="field">
             <label for="equipment">Equipment / Materials</label>
-            <!-- Datalist-enabled input -->
             <input id="equipment" class="input" name="equipment" type="text" list="equip-list"
                    required placeholder="Start typing to search…">
             <datalist id="equip-list"></datalist>
@@ -143,7 +126,6 @@
             <input class="input" name="specs" placeholder="e.g., 40x/100x">
           </div>
         </div>
-
         <!-- Optional additional rows (kept as comments)
         <div class="grid three">
           <div class="field"><input class="input" name="qty_2" type="number" min="1" placeholder="1"></div>
@@ -153,46 +135,7 @@
         -->
       </div>
 
-      <!-- =================== RIGHT: To be Accomplished by LID Staff =================== -->
-      <div class="panel">
-        <div class="panel-title">To be Accomplished by LID Staff</div>
-
-        <div class="grid one">
-          <div class="field">
-            <label>Received By</label>
-            <input class="input" name="received_by" placeholder="Staff Name">
-          </div>
-          <div class="field">
-            <label>Received Date</label>
-            <input class="input" name="received_date" type="date">
-          </div>
-        </div>
-
-        <div class="grid one">
-          <div class="field">
-            <label>Returned To</label>
-            <input class="input" name="returned_to" placeholder="Staff Name">
-          </div>
-          <div class="field">
-            <label>Return Date</label>
-            <input class="input" name="return_date" type="date">
-          </div>
-        </div>
-
-        <div class="grid one">
-          <div class="field">
-            <label>Released To</label>
-            <input class="input" name="released_to" placeholder="Instructor / Student">
-          </div>
-          <div class="field">
-            <label>Release Date</label>
-            <input class="input" name="release_date" type="date">
-          </div>
-        </div>
-      </div>
-
     </div>
-
     <div class="actions">
       <button class="btn-primary" type="submit">Submit Form</button>
       <a class="btn-secondary" href="{{ url_for('main_menu') }}">Cancel</a>
@@ -267,3 +210,4 @@
 })();
 </script>
 {% endblock %}
+

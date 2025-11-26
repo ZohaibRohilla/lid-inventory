@@ -5,13 +5,16 @@
 <style>
   /* Scoped to this template */
   .inv h2{ margin:6px 0 14px; }
-  .toolbar{ display:flex; justify-content:flex-end; margin-bottom:10px; }
+  .toolbar{ display:flex; justify-content:flex-end; gap:10px; margin-bottom:10px; }
   .btn{
     display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
     text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
   }
   .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
   .btn-primary:active{ transform:translateY(1px); }
+  .btn-secondary{ background:#fff; color:#111827; border-color:#e5e7eb; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+  .btn-secondary:hover{ background:#f9fafb; }
+  .btn-secondary:active{ transform:translateY(1px); }
 
   .table-wrap{
     background:#fff; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
@@ -35,6 +38,7 @@
   <h2>Equipment Inventory</h2>
 
   <div class="toolbar">
+    <a class="btn btn-secondary" href="{{ url_for('print_inventory_pdf') }}" target="_blank">Print PDF</a>
     <a class="btn btn-primary" href="{{ url_for('add_lab_item') }}">Add Item</a>
   </div>
 
@@ -78,3 +82,4 @@
   </div>
 </div>
 {% endblock %}
+

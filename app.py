@@ -6,6 +6,7 @@ from functools import wraps
 from uuid import uuid4
 import math
 from collections import defaultdict, Counter
+from weasyprint import HTML
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
@@ -210,11 +211,17 @@ def main_menu():
     lab_items = LabItem.query.all()
     low_stock_alerts = check_low_stock(lab_items, threshold=3)
 
+    # Notifications for bell dropdown
+    notifications = []
+    if overdue_alerts:
+        notifications.extend(overdue_alerts)
+    if low_stock_alerts:
+        notifications.extend(low_stock_alerts)
+
     return render_template(
         'main_menu.html',
         role=role,
-        overdue_alerts=overdue_alerts,
-        low_stock_alerts=low_stock_alerts
+        notifications=notifications  # for bell
     )
 
 # -------------------------
@@ -436,12 +443,6 @@ def release_form():
             qty=qty,
             equipment=equipment_name,
             specs=request.form['specs'],
-            received_by=request.form['received_by'],
-            received_date=request.form['received_date'],
-            returned_to=request.form['returned_to'],
-            return_date=request.form['return_date'],
-            released_to=request.form['released_to'],
-            release_date=request.form['release_date'],
             status='pending',
             submitted_at=datetime.utcnow(),
             ref_code=make_ref('ERF'),
@@ -503,6 +504,148 @@ def edit_lab_item(item_id):
         db.session.commit()
         return redirect('/inventory')
     return render_template('inventory_form.html', mode='Edit', item=item)
+
+@app.route('/inventory/print-pdf')
+@login_required
+@role_required(['staff', 'admin'])
+def print_inventory_pdf():
+    from weasyprint import HTML
+    from datetime import datetime
+    
+    items = LabItem.query.all()
+    
+    # Generate HTML for PDF
+    html_content = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <title>Equipment Inventory Report</title>
+        <style>
+            @page {{
+                size: A4;
+                margin: 2cm;
+            }}
+            body {{
+                font-family: Arial, sans-serif;
+                color: #111827;
+            }}
+            .header {{
+                text-align: center;
+                margin-bottom: 30px;
+                border-bottom: 2px solid #f6c223;
+                padding-bottom: 15px;
+            }}
+            .header h1 {{
+                margin: 0;
+                font-size: 24px;
+                color: #111827;
+            }}
+            .header p {{
+                margin: 5px 0 0 0;
+                font-size: 12px;
+                color: #6b7280;
+            }}
+            table {{
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 20px;
+            }}
+            thead th {{
+                background: #0a0a0a;
+                color: white;
+                padding: 12px;
+                text-align: left;
+                font-weight: 700;
+            }}
+            tbody td {{
+                padding: 10px 12px;
+                border-bottom: 1px solid #e5e7eb;
+            }}
+            tbody tr:hover {{
+                background: #f9fafb;
+            }}
+            .badge {{
+                display: inline-block;
+                padding: 4px 8px;
+                border-radius: 999px;
+                border: 1px solid #e5e7eb;
+                font-size: 11px;
+                background: #fff;
+            }}
+            .footer {{
+                margin-top: 40px;
+                text-align: center;
+                font-size: 11px;
+                color: #6b7280;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h1>Equipment Inventory Report</h1>
+            <p>University of Santo Tomas – Legazpi</p>
+            <p>Laboratory and Instrumentation Department</p>
+            <p>Generated on: {datetime.now().strftime('%B %d, %Y at %I:%M %p')}</p>
+        </div>
+        
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Stock</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+    """
+    
+    if items:
+        for item in items:
+            stock = int(item.stock)
+            if stock <= 0:
+                status = '<span class="badge">Out of Stock</span>'
+            elif stock < 3:
+                status = '<span class="badge">Low</span>'
+            else:
+                status = '<span class="badge">OK</span>'
+            
+            description = item.description if item.description else '—'
+            
+            html_content += f"""
+                <tr>
+                    <td>{item.name}</td>
+                    <td>{item.stock}</td>
+                    <td style="color: #6b7280;">{description}</td>
+                    <td>{status}</td>
+                </tr>
+            """
+    else:
+        html_content += """
+                <tr>
+                    <td colspan="4" style="text-align:center; color:#6b7280;">No inventory items yet.</td>
+                </tr>
+        """
+    
+    html_content += """
+            </tbody>
+        </table>
+        
+        <div class="footer">
+            <p>This is an official document from the Laboratory and Instrumentation Department</p>
+        </div>
+    </body>
+    </html>
+    """
+    
+    # Generate PDF
+    pdf = HTML(string=html_content).write_pdf()
+    
+    # Return as download
+    response = Response(pdf, mimetype='application/pdf')
+    response.headers['Content-Disposition'] = f'inline; filename=inventory_report_{datetime.now().strftime("%Y%m%d_%H%M%S")}.pdf'
+    return response
 
 # -------------------------
 # Chemical Release Form (faculty) -> submit as "pending"
