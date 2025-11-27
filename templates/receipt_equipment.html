@@ -124,18 +124,6 @@
     <div class="row"><div class="label">Specifications</div><div class="val">{{ form.specs }}</div></div>
   </div>
 
-  <div class="section">LID Processing (if applicable)</div>
-  <div class="grid">
-    <div class="row"><div class="label">Received By</div><div class="val">{{ form.received_by or '—' }}</div></div>
-    <div class="row"><div class="label">Received Date</div><div class="val">{{ form.received_date or '—' }}</div></div>
-
-    <div class="row"><div class="label">Released To</div><div class="val">{{ form.released_to or '—' }}</div></div>
-    <div class="row"><div class="label">Release Date</div><div class="val">{{ form.release_date or '—' }}</div></div>
-
-    <div class="row"><div class="label">Returned To</div><div class="val">{{ form.returned_to or '—' }}</div></div>
-    <div class="row"><div class="label">Return Date</div><div class="val">{{ form.return_date or '—' }}</div></div>
-  </div>
-
   <div class="actions no-print">
     <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
     <a class="btn" href="{{ url_for('my_requests') }}">Back to My Requests</a>

@@ -218,10 +218,55 @@ def main_menu():
     if low_stock_alerts:
         notifications.extend(low_stock_alerts)
 
+    # Top Borrowed Equipment (last 6 months by qty)
+    top_borrowed = []
+    try:
+        six_months_ago = datetime.utcnow() - timedelta(days=30*6)
+        eq_counter = Counter()
+        for f in ReleaseForm.query.filter_by(status='approved').all():
+            dt = _parse_date_soft(f.date_needed or "")
+            if not dt or dt < six_months_ago:
+                continue
+            try:
+                qty = int(f.qty)
+            except Exception:
+                qty = 0
+            eq_counter[f.equipment] += qty
+        top_borrowed = [{"name": n, "qty": qv} for n, qv in eq_counter.most_common(10)]
+    except Exception as e:
+        print(f"Error fetching top borrowed: {e}")
+        top_borrowed = []
+
+    # Monthly Trends (last 6 months)
+    trends_data = {"labels": [], "values": []}
+    try:
+        month_keys = _last_n_month_keys(6)
+        eq_per_month = {k: 0 for k in month_keys}
+        for f in ReleaseForm.query.filter_by(status='approved').all():
+            dt = _parse_date_soft(f.date_needed or "")
+            if not dt:
+                continue
+            key = f"{dt.year:04d}-{dt.month:02d}"
+            if key in eq_per_month:
+                try:
+                    eq_per_month[key] += int(f.qty)
+                except Exception:
+                    eq_per_month[key] += 0
+
+        trends_data = {
+            "labels": month_keys,
+            "values": [eq_per_month[k] for k in month_keys]
+        }
+    except Exception as e:
+        print(f"Error fetching trends data: {e}")
+        trends_data = {"labels": [], "values": []}
+
     return render_template(
         'main_menu.html',
         role=role,
-        notifications=notifications  # for bell
+        notifications=notifications,
+        top_borrowed=top_borrowed,
+        trends_data=trends_data
     )
 
 # -------------------------
@@ -406,53 +451,81 @@ def delete_item(item_id):
 # -------------------------
 # Release Form (faculty) -> submit as "pending"; stock handled on approval
 # -------------------------
-@app.route('/release-form', methods=['GET', 'POST'])
+@app.route('/release_form', methods=['GET', 'POST'])
 @login_required
-@role_required(['faculty'])
 def release_form():
     if request.method == 'POST':
-        if not request.form['program'] or not request.form['course'] or not request.form['equipment']:
-            flash("Program, Course, and Equipment are required fields.", "danger")
-            return redirect('/release-form')
-
-        if not request.form['qty'].isdigit() or int(request.form['qty']) <= 0:
-            flash("Quantity must be a positive number.", "danger")
-            return redirect('/release-form')
-
-        qty = int(request.form['qty'])
-        equipment_name = (request.form['equipment'] or '').strip()
-
-        # ✅ HARD VALIDATION: equipment must exist in inventory
-        lab_item = LabItem.query.filter_by(name=equipment_name).first()
-        if not lab_item:
-            flash("Selected equipment is not in the inventory. Please choose an item from the suggestions.", "danger")
-            return redirect('/release-form')
-
-        form = ReleaseForm(
-            program=request.form['program'],
-            course=request.form['course'],
-            title=request.form['title'],
-            section=request.form['section'],
-            description=request.form['description'],
-            activity_no=request.form['activity_no'],
-            schedule=request.form['schedule'],
-            group_count=request.form['group_count'],
-            date_needed=request.form['date_needed'],
-            instructor=request.form['instructor'],
-            instructor_signature=request.form['instructor_signature'],
-            qty=qty,
-            equipment=equipment_name,
-            specs=request.form['specs'],
-            status='pending',
-            submitted_at=datetime.utcnow(),
-            ref_code=make_ref('ERF'),
-            submitted_by=session.get('user_id')
-        )
-        db.session.add(form)
-        db.session.commit()
-        flash(f"Request submitted for staff approval. Reference: {form.ref_code}", "success")
-        return redirect('/main')
-
+        try:
+            # Get basic details
+            program = request.form.get('program', '')
+            course = request.form.get('course', '')
+            title = request.form.get('title', '')
+            section = request.form.get('section', '')
+            description = request.form.get('description', '')
+            activity_no = request.form.get('activity_no', '')
+            schedule = request.form.get('schedule', '')
+            group_count = request.form.get('group_count', '')
+            date_needed = request.form.get('date_needed', '')
+            instructor = request.form.get('instructor', '')
+            instructor_signature = request.form.get('instructor_signature', '')
+            
+            # Process multiple equipment items
+            i = 1
+            created_count = 0
+            while f'equipment_{i}' in request.form:
+                equipment = request.form.get(f'equipment_{i}', '').strip()
+                qty = request.form.get(f'qty_{i}', '1')
+                specs = request.form.get(f'specs_{i}', '')
+                
+                if equipment and qty:
+                    try:
+                        qty_int = int(qty)
+                    except ValueError:
+                        qty_int = 1
+                    
+                    # Generate unique reference code for EACH equipment item
+                    ref_code = make_ref('ERF')
+                    
+                    # Create ReleaseForm entry for each equipment
+                    form = ReleaseForm(
+                        program=program,
+                        course=course,
+                        title=title,
+                        section=section,
+                        description=description,
+                        activity_no=activity_no,
+                        schedule=schedule,
+                        group_count=group_count,
+                        date_needed=date_needed,
+                        instructor=instructor,
+                        instructor_signature=instructor_signature,
+                        equipment=equipment,
+                        qty=qty_int,
+                        specs=specs,
+                        status='pending',
+                        submitted_by=session.get('user_id'),
+                        submitted_at=datetime.utcnow(),
+                        ref_code=ref_code
+                    )
+                    db.session.add(form)
+                    created_count += 1
+                
+                i += 1
+            
+            if created_count > 0:
+                db.session.commit()
+                flash(f'Equipment request submitted successfully! ({created_count} item{"s" if created_count > 1 else ""} added)', 'success')
+                return redirect(url_for('my_requests'))
+            else:
+                flash('No equipment items were added. Please add at least one item.', 'warning')
+                return redirect(url_for('release_form'))
+        
+        except Exception as e:
+            db.session.rollback()
+            print(f"Error submitting release form: {e}")
+            flash('Error submitting form. Please try again.', 'error')
+            return redirect(url_for('release_form'))
+    
     return render_template('release_form.html')
 
 # -------------------------
@@ -463,7 +536,8 @@ def release_form():
 @role_required(['staff', 'admin'])
 def view_inventory():
     items = LabItem.query.all()
-    return render_template('inventory.html', items=items)
+    notifications = _get_notifications()
+    return render_template('inventory.html', items=items, notifications=notifications)
 
 @app.route('/inventory/add', methods=['GET', 'POST'])
 @login_required
@@ -859,8 +933,14 @@ def decline_chemical(form_id):
 @role_required(['faculty'])
 def my_requests():
     uid = session.get('user_id')
+    
+    # Get all requests (pending, approved, declined) for this faculty member
+    # Ordered by most recent first
     equipment_reqs = ReleaseForm.query.filter_by(submitted_by=uid).order_by(ReleaseForm.submitted_at.desc()).all()
     chemical_reqs = ChemicalForm.query.filter_by(submitted_by=uid).order_by(ChemicalForm.submitted_at.desc()).all()
+    
+    print(f"Faculty {uid}: Found {len(equipment_reqs)} equipment requests and {len(chemical_reqs)} chemical requests")
+    
     return render_template('my_requests.html',
                            equipment_reqs=equipment_reqs,
                            chemical_reqs=chemical_reqs)
@@ -1542,7 +1622,8 @@ def update_role():
 @role_required(['staff', 'admin'])
 def borrowed_equipment():
     items = Equipment.query.filter_by(is_returned=False).all()
-    return render_template('borrowed_equipment.html', items=items)
+    notifications = _get_notifications()
+    return render_template('borrowed_equipment.html', items=items, notifications=notifications)
 
 @app.route('/inventory/suggest')
 @login_required
@@ -1568,6 +1649,35 @@ def inventory_suggest():
     # cap results
     out = [{"name": li.name, "stock": int(li.stock or 0)} for li in filtered[:10]]
     return jsonify(out)
+
+def _get_notifications():
+    """Helper function to get notifications for the current user"""
+    if not session.get('user_id'):
+        return []
+    
+    role = _normalize_legacy(session.get('role'))
+    notifications = []
+    
+    if role in ['staff', 'admin']:
+        # Overdue equipment (only items not returned)
+        items = Equipment.query.filter_by(is_returned=False).all()
+        overdue_alerts = check_overdue_items(items)
+        if overdue_alerts:
+            notifications.extend(overdue_alerts)
+        
+        # Low stock inventory alerts (threshold 3)
+        lab_items = LabItem.query.all()
+        low_stock_alerts = check_low_stock(lab_items, threshold=3)
+        if low_stock_alerts:
+            notifications.extend(low_stock_alerts)
+    
+    return notifications
+
+@app.context_processor
+def inject_notifications():
+    """Inject notifications into all templates automatically"""
+    notifications = _get_notifications()
+    return {'notifications': notifications}
 
 if __name__ == '__main__':
     app.run(debug=True)

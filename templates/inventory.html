@@ -5,7 +5,15 @@
 <style>
   /* Scoped to this template */
   .inv h2{ margin:6px 0 14px; }
-  .toolbar{ display:flex; justify-content:flex-end; gap:10px; margin-bottom:10px; }
+  .toolbar{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .search-box{
+    flex:0 0 auto; width:200px; display:flex; align-items:center; gap:8px;
+  }
+  .search-box input{
+    width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:14px;
+    outline:none; transition:border-color .15s;
+  }
+  .search-box input:focus{ border-color:#1677ff; }
   .btn{
     display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
     text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
@@ -32,14 +40,20 @@
     background:#fff;
   }
   .muted{ color:#6b7280; }
+  .no-results{ text-align:center; padding:20px; color:#6b7280; }
 </style>
 
 <div class="inv">
   <h2>Equipment Inventory</h2>
 
   <div class="toolbar">
-    <a class="btn btn-secondary" href="{{ url_for('print_inventory_pdf') }}" target="_blank">Print PDF</a>
-    <a class="btn btn-primary" href="{{ url_for('add_lab_item') }}">Add Item</a>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search">
+    </div>
+    <div style="display:flex; gap:8px;">
+      <a class="btn btn-secondary" href="{{ url_for('print_inventory_pdf') }}" target="_blank">Print PDF</a>
+      <a class="btn btn-primary" href="{{ url_for('add_lab_item') }}">Add Item</a>
+    </div>
   </div>
 
   <div class="table-wrap">
@@ -48,17 +62,15 @@
         <tr>
           <th>Name</th>
           <th>Stock</th>
-          <th>Description</th>
           <th>Status</th>
           <th style="width:120px;">Actions</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="tableBody">
         {% for item in items %}
-        <tr>
+        <tr class="inventory-row" data-name="{{ item.name.lower() }}">
           <td>{{ item.name }}</td>
           <td>{{ item.stock }}</td>
-          <td class="muted">{{ item.description or '—' }}</td>
           <td>
             {% if item.stock|int <= 0 %}
               <span class="badge">Out of Stock</span>
@@ -74,12 +86,34 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="5" class="muted">No inventory items yet.</td>
+          <td colspan="4" class="muted">No inventory items yet.</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+    <div id="noResults" class="no-results" style="display:none;">No items match your search.</div>
   </div>
 </div>
+
+<script>
+  document.getElementById('searchInput').addEventListener('keyup', function() {
+    const searchTerm = this.value.toLowerCase();
+    const rows = document.querySelectorAll('.inventory-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+      const name = row.dataset.name;
+      
+      if (name.includes(searchTerm)) {
+        row.style.display = '';
+        visibleCount++;
+      } else {
+        row.style.display = 'none';
+      }
+    });
+
+    document.getElementById('noResults').style.display = visibleCount === 0 ? 'block' : 'none';
+  });
+</script>
 {% endblock %}
 

@@ -59,11 +59,10 @@
       </div>
 
       <div class="actions">
-        <button class="btn btn-primary" type="submit">{{ mode }}</button>
+        <button class="btn btn-primary" type="submit">{% if mode == 'Edit' %}Save{% else %}{{ mode }}{% endif %}</button>
         <a class="btn btn-secondary" href="{{ url_for('view_inventory') }}">Cancel</a>
       </div>
     </form>
   </div>
 </div>
 {% endblock %}
-

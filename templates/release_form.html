@@ -30,13 +30,23 @@
   .hint{ display:block; margin-top:6px; font-size:12px; color:#6b7280; }
   .hint.warn{ color:#9a3412; }
   .actions{ margin-top:16px; display:flex; gap:8px; }
-  .btn-primary, .btn-secondary{
+  .btn-primary, .btn-secondary, .btn-add{
     padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb; cursor:pointer; text-decoration:none;
     font-weight:600; font-size:14px;
   }
   .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
   .btn-primary:active{ transform:translateY(1px); }
   .btn-secondary{ background:#fff; color:#111827; }
+  .btn-add{ background:#10b981; color:#fff; border-color:transparent; }
+  .btn-add:hover{ background:#059669; }
+  .btn-remove{ background:#ef4444; color:#fff; border:none; padding:6px 10px; font-size:12px; border-radius:6px; cursor:pointer; }
+  .btn-remove:hover{ background:#dc2626; }
+
+  .equipment-row{
+    display:grid; grid-template-columns: 1fr 2fr 1fr auto; gap:12px; align-items:flex-end; 
+    padding:12px; background:#f9fafb; border-radius:8px; border:1px solid #e5e7eb; margin-bottom:12px;
+  }
+
   @media (max-width: 1280px){
     .form-split{ grid-template-columns:1fr; }
   }
@@ -106,33 +116,11 @@
         </div>
       </div>
 
-      <!-- =================== RIGHT (now middle): Equipment / Materials =================== -->
+      <!-- =================== RIGHT: Equipment / Materials =================== -->
       <div class="panel">
         <div class="panel-title">Equipment / Materials</div>
-        <div class="grid three">
-          <div class="field">
-            <label>Qty.</label>
-            <input class="input" name="qty" type="number" min="1" required placeholder="1">
-          </div>
-          <div class="field">
-            <label for="equipment">Equipment / Materials</label>
-            <input id="equipment" class="input" name="equipment" type="text" list="equip-list"
-                   required placeholder="Start typing to search…">
-            <datalist id="equip-list"></datalist>
-            <small id="equip-hint" class="hint"></small>
-          </div>
-          <div class="field">
-            <label>Trademark / Specification</label>
-            <input class="input" name="specs" placeholder="e.g., 40x/100x">
-          </div>
-        </div>
-        <!-- Optional additional rows (kept as comments)
-        <div class="grid three">
-          <div class="field"><input class="input" name="qty_2" type="number" min="1" placeholder="1"></div>
-          <div class="field"><input class="input" name="equipment_2" placeholder="Equipment / Materials"></div>
-          <div class="field"><input class="input" name="specs_2" placeholder="Trademark / Specification"></div>
-        </div>
-        -->
+        <div id="equipment-container"></div>
+        <button type="button" class="btn-add" onclick="addEquipmentRow()">+ Add Equipment</button>
       </div>
 
     </div>
@@ -143,12 +131,49 @@
   </form>
 </div>
 
-<!-- Typeahead: fetch(/inventory/suggest?q=...) + enforce selection -->
 <script>
-(function(){
-  const inputEl = document.getElementById('equipment');
-  const listEl  = document.getElementById('equip-list');
-  const hintEl  = document.getElementById('equip-hint');
+let equipmentCount = 1;
+let suggestions = {};
+
+function addEquipmentRow() {
+  const container = document.getElementById('equipment-container');
+  const rowId = `equip-row-${equipmentCount}`;
+  
+  const row = document.createElement('div');
+  row.className = 'equipment-row';
+  row.id = rowId;
+  row.innerHTML = `
+    <div class="field">
+      <label>Qty.</label>
+      <input class="input qty-input" name="qty_${equipmentCount}" type="number" min="1" required placeholder="1">
+    </div>
+    <div class="field">
+      <label>Equipment / Materials</label>
+      <input class="input equipment-input" name="equipment_${equipmentCount}" type="text" list="equip-list-${equipmentCount}"
+             required placeholder="Start typing to search…">
+      <datalist id="equip-list-${equipmentCount}"></datalist>
+      <small class="hint equip-hint"></small>
+    </div>
+    <div class="field">
+      <label>Trademark / Specification</label>
+      <input class="input" name="specs_${equipmentCount}" placeholder="e.g., 40x/100x">
+    </div>
+    <button type="button" class="btn-remove" onclick="removeEquipmentRow('${rowId}')">Remove</button>
+  `;
+  
+  container.appendChild(row);
+  equipmentCount++;
+  setupTypeahead(row.querySelector('.equipment-input'));
+}
+
+function removeEquipmentRow(rowId) {
+  const row = document.getElementById(rowId);
+  if (row) row.remove();
+}
+
+function setupTypeahead(inputEl) {
+  const listEl = inputEl.parentElement.querySelector('datalist');
+  const hintEl = inputEl.parentElement.querySelector('.equip-hint');
   let lastNames = new Set();
   let t = null;
 
@@ -183,7 +208,6 @@
       .catch(()=>{ /* ignore */ });
   }
 
-  // Debounced typeahead
   inputEl.addEventListener('input', (e) => {
     const q = e.target.value || '';
     clearTimeout(t);
@@ -192,22 +216,35 @@
 
   inputEl.addEventListener('change', updateHint);
 
-  // Validate selection against suggestions on submit
-  const form = inputEl.closest('form');
-  if (form) {
-    form.addEventListener('submit', (e) => {
-      const v = (inputEl.value || '').trim();
-      if (!lastNames.has(v)) {
-        e.preventDefault();
-        alert('Please choose an equipment from the suggestions.');
-        inputEl.focus();
-      }
-    });
-  }
-
-  // Initial populate
   fetchSuggest('');
-})();
+}
+
+// Initialize with one equipment row
+addEquipmentRow();
+
+// Validate all equipment selections on submit
+const form = document.querySelector('form');
+form.addEventListener('submit', (e) => {
+  const equipmentInputs = document.querySelectorAll('.equipment-input');
+  let allValid = true;
+
+  equipmentInputs.forEach(input => {
+    const value = (input.value || '').trim();
+    const listId = input.getAttribute('list');
+    const datalist = document.getElementById(listId);
+    const validOption = Array.from(datalist.options).find(o => o.value === value);
+    
+    if (!validOption) {
+      allValid = false;
+      input.focus();
+    }
+  });
+
+  if (!allValid) {
+    e.preventDefault();
+    alert('Please choose valid equipment from the suggestions for all rows.');
+  }
+});
 </script>
 {% endblock %}
 
