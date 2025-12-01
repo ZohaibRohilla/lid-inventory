@@ -4,9 +4,7 @@
   <meta charset="utf-8" />
   <title>{% block title %}LID Inventory System{% endblock %}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- Chart.js for Predictive Board charts -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <!-- Font Awesome for bell icon -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <style>
     :root{
@@ -75,7 +73,6 @@
     }
     .logout:hover{background:#f9fafb}
 
-    /* Notification bell and panel styles */
     .notification-container {
       position: relative;
       display: flex;
@@ -133,15 +130,12 @@
     }
     .notification-item:last-child { margin-bottom:0; }
 
-    /* Main area */
     .main{
       display:grid;
       grid-template-columns: 240px 1fr;
       gap:16px;
       padding:16px;
     }
-
-    /* Sidebar */
     .sidebar{
       background:var(--sidebar-bg);
       border:1px solid var(--border);
@@ -176,8 +170,6 @@
       color:var(--sidebar-muted);
       font-size:12px; text-transform:uppercase; letter-spacing:.06em;
     }
-
-    /* Content */
     .content{
       background:var(--card-bg);
       border:1px solid var(--border);
@@ -186,8 +178,6 @@
       padding:16px;
       overflow:auto;
     }
-
-    /* Flash messages */
     .flash{
       margin: 8px 0 12px;
       padding: 10px 12px;
@@ -204,7 +194,6 @@
 <body>
 
 <div class="app">
-  <!-- Header -->
   <header class="header">
     <img class="logo" src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi Seal">
     <div class="brand">
@@ -214,7 +203,6 @@
       </div>
     </div>
     <div class="spacer"></div>
-    <!-- Bell and Panel in notification-container -->
     <div class="notification-container">
       <button class="notification-bell" id="notificationBell" aria-label="Notifications">
         <i class="fa fa-bell"></i>
@@ -241,12 +229,10 @@
       <a class="logout" href="{{ url_for('logout') }}">Logout</a>
     </div>
   </header>
-  <!-- Sidebar + Content -->
   <div class="main">
     <aside class="sidebar">
       <div class="section-title">Navigation</div>
       <nav class="nav">
-        <!-- Homepage: everyone -->
         <a href="{{ url_for('main_menu') }}"
            class="{% if request.endpoint == 'main_menu' %}active{% endif %}">Homepage</a>
 
@@ -264,6 +250,8 @@
              class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
           <a href="{{ url_for('borrowed_equipment') }}"
              class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+          <a href="{{ url_for('equipment_schedule') }}"
+             class="{% if request.endpoint == 'equipment_schedule' %}active{% endif %}">Schedule</a>
           <a href="{{ url_for('usage_history') }}"
              class="{% if request.endpoint == 'usage_history' %}active{% endif %}">Usage History</a>
           <a href="{{ url_for('damage_form') }}"
@@ -279,6 +267,8 @@
              class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
           <a href="{{ url_for('borrowed_equipment') }}"
              class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+          <a href="{{ url_for('equipment_schedule') }}"
+             class="{% if request.endpoint == 'equipment_schedule' %}active{% endif %}">Schedule</a>
           <a href="{{ url_for('usage_history') }}"
              class="{% if request.endpoint == 'usage_history' %}active{% endif %}">Usage History</a>
           <a href="{{ url_for('view_submitted_forms') }}"
@@ -304,7 +294,6 @@
     </section>
   </div>
 </div>
-<!-- Notification Toggle Script -->
 <script>
   const notificationBell = document.getElementById('notificationBell');
   const notificationPanel = document.getElementById('notificationPanel');

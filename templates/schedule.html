@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Schedule{% endblock %}
+
+{% block content %}
+<style>
+  .sched h2{ margin:6px 0 14px; }
+  .panel{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+    padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .day-block{
+    margin-bottom:18px;
+    border-radius:10px;
+    border:1px solid #e5e7eb;
+    overflow:hidden;
+  }
+  .day-header{
+    background:#0a0a0a;
+    color:#fff;
+    padding:8px 12px;
+    font-weight:700;
+    font-size:14px;
+  }
+  table{ width:100%; border-collapse:collapse; }
+  thead th{
+    text-align:left; padding:8px 10px; background:#f3f4f6; font-size:13px;
+  }
+  tbody td{
+    padding:8px 10px; border-top:1px solid #f1f5f9; font-size:13px;
+  }
+  .muted{ color:#6b7280; }
+  .badge{
+    display:inline-block; padding:3px 8px; border-radius:999px;
+    border:1px solid #e5e7eb; font-size:11px;
+  }
+</style>
+
+<div class="sched">
+  <h2>Equipment Schedule</h2>
+
+  <div class="panel">
+    {% if grouped %}
+      {% for date_str, forms in grouped.items() %}
+      <div class="day-block">
+        <div class="day-header">
+          {{ date_str }}
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:110px;">Reference</th>
+              <th>Equipment</th>
+              <th style="width:80px;">Qty</th>
+              <th>Instructor</th>
+              <th style="width:140px;">Submitted At</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in forms %}
+            <tr>
+              <td class="muted">{{ f.ref_code or ('ERF-' ~ f.id) }}</td>
+              <td>{{ f.equipment }}</td>
+              <td>{{ f.qty }}</td>
+              <td>{{ f.instructor or '—' }}</td>
+              <td class="muted">
+                {% if f.submitted_at %}
+                  {{ f.submitted_at.strftime('%Y-%m-%d %H:%M') }}
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">No upcoming approved equipment reservations.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

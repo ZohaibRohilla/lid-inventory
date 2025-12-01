@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, redirect, session, url_for, Response, flash, abort, jsonify
 from models import db, Equipment, ReleaseForm, LabItem, DamageForm, ChemicalForm, User
 from rules import check_overdue_items, check_low_stock
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 from functools import wraps
 from uuid import uuid4
 import math
@@ -1612,6 +1612,41 @@ def export_predictive_pdf():
     pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": "attachment; filename=predictive_board.pdf"})
+
+from datetime import datetime, date  # make sure this is at the top
+
+@app.route('/schedule')
+@login_required
+@role_required(['staff', 'admin'])
+def equipment_schedule():
+    # Only approved equipment requests with a valid date_needed
+    forms = ReleaseForm.query.filter_by(status='approved').all()
+
+    upcoming = []
+    today = date.today()
+
+    for f in forms:
+        dn = (f.date_needed or '').strip()
+        if not dn:
+            continue
+        try:
+            # assuming HTML date input => YYYY-MM-DD
+            d = datetime.strptime(dn, '%Y-%m-%d').date()
+        except ValueError:
+            continue
+
+        if d >= today:
+            upcoming.append((d, f))
+
+    # sort by date_needed then ref_code
+    upcoming.sort(key=lambda x: (x[0], x[1].ref_code or x[1].id))
+    # group by date for template
+    grouped = {}
+    for d, f in upcoming:
+        key = d.strftime('%Y-%m-%d')
+        grouped.setdefault(key, []).append(f)
+
+    return render_template('schedule.html', grouped=grouped)
 
 # -------------------------
 # User Management -> admin

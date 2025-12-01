@@ -39,6 +39,25 @@
   }
   .no-results{ text-align:center; padding:20px; color:#6b7280; }
   .muted{ color:#6b7280; }
+
+  .when-badge{
+    display:inline-block;
+    margin-left:6px;
+    padding:2px 8px;
+    border-radius:999px;
+    font-size:11px;
+    font-weight:600;
+    border:1px solid #e5e7eb;
+  }
+  .when-upcoming{
+    background:#ecfdf5;
+    color:#166534;
+    border-color:#bbf7d0;
+  }
+  .when-past{
+    background:#f9fafb;
+    color:#6b7280;
+  }
 </style>
 
 <div class="mr">
@@ -83,7 +102,7 @@
             <th style="width:110px;">Reference</th>
             <th>Equipment</th>
             <th style="width:80px;">Qty</th>
-            <th style="width:140px;">Date Needed</th>
+            <th style="width:180px;">Date Needed</th>
             <th style="width:120px;">Status</th>
             <th style="width:120px;">Receipt</th>
           </tr>
@@ -91,11 +110,17 @@
         <tbody id="equipmentBody">
         {% if equipment_reqs %}
           {% for f in equipment_reqs %}
-          <tr class="equipment-row" data-ref="{{ (f.ref_code or ('ERF-' ~ f.id))|lower }}" data-equipment="{{ f.equipment|lower }}">
+          <tr class="equipment-row"
+              data-ref="{{ (f.ref_code or ('ERF-' ~ f.id))|lower }}"
+              data-equipment="{{ f.equipment|lower }}"
+              data-dateneeded="{{ f.date_needed or '' }}">
             <td>{{ f.ref_code or ('ERF-' ~ f.id) }}</td>
             <td>{{ f.equipment }}</td>
             <td>{{ f.qty }}</td>
-            <td>{{ f.date_needed }}</td>
+            <td>
+              {{ f.date_needed }}
+              <span class="when-badge"></span>
+            </td>
             <td>
               <span class="badge {{ f.status }}">{{ f.status|title }}</span>
             </td>
@@ -107,7 +132,7 @@
         {% else %}
           <tr><td colspan="6" class="muted">No equipment requests yet.</td></tr>
         {% endif %}
-      </tbody>
+        </tbody>
       </table>
       <div id="noEquipmentResults" class="no-results" style="display:none;">No equipment requests match your search.</div>
     </div>
@@ -121,18 +146,24 @@
             <th style="width:110px;">Reference</th>
             <th>Chemical</th>
             <th style="width:120px;">Volume/Weight</th>
-            <th style="width:140px;">Date Needed</th>
+            <th style="width:180px;">Date Needed</th>
             <th style="width:120px;">Status</th>
             <th style="width:120px;">Receipt</th>
           </tr>
         </thead>
         <tbody id="chemicalBody">
           {% for f in chemical_reqs %}
-          <tr class="chemical-row" data-ref="{{ (f.ref_code or ('CRF-' ~ f.id))|lower }}" data-chemical="{{ f.chemical_name|lower }}">
+          <tr class="chemical-row"
+              data-ref="{{ (f.ref_code or ('CRF-' ~ f.id))|lower }}"
+              data-chemical="{{ f.chemical_name|lower }}"
+              data-dateneeded="{{ f.date_needed or '' }}">
             <td>{{ f.ref_code or ('CRF-' ~ f.id) }}</td>
             <td>{{ f.chemical_name }}</td>
             <td>{{ f.volume_needed }}</td>
-            <td>{{ f.date_needed }}</td>
+            <td>
+              {{ f.date_needed }}
+              <span class="when-badge"></span>
+            </td>
             <td>
               <span class="badge {{ f.status }}">{{ f.status|title }}</span>
             </td>
@@ -155,20 +186,17 @@
     const searchTerm = document.getElementById('searchInput').value.toLowerCase();
     const filterMonth = document.getElementById('filterMonth').value;
     const filterYear = document.getElementById('filterYear').value;
-    
-    // Filter equipment rows
+
     const equipmentRows = document.querySelectorAll('.equipment-row');
     let equipmentVisibleCount = 0;
     equipmentRows.forEach(row => {
       const ref = row.dataset.ref;
       const equipment = row.dataset.equipment;
-      const dateNeeded = row.children[3].textContent.trim(); // Date Needed column
-      
-      console.log('Equipment:', equipment, 'Date:', dateNeeded); // Debug
-      
+      const dateNeeded = row.children[3].textContent.trim();
+
       const matchesSearch = ref.includes(searchTerm) || equipment.includes(searchTerm);
       const matchesDate = filterDateByMonthYear(dateNeeded, filterMonth, filterYear);
-      
+
       if (matchesSearch && matchesDate) {
         row.style.display = '';
         equipmentVisibleCount++;
@@ -176,19 +204,19 @@
         row.style.display = 'none';
       }
     });
-    document.getElementById('noEquipmentResults').style.display = equipmentVisibleCount === 0 && equipmentRows.length > 0 ? 'block' : 'none';
+    document.getElementById('noEquipmentResults').style.display =
+      equipmentVisibleCount === 0 && equipmentRows.length > 0 ? 'block' : 'none';
 
-    // Filter chemical rows (same logic)
     const chemicalRows = document.querySelectorAll('.chemical-row');
     let chemicalVisibleCount = 0;
     chemicalRows.forEach(row => {
       const ref = row.dataset.ref;
       const chemical = row.dataset.chemical;
-      const dateNeeded = row.children[3].textContent.trim(); // Date Needed column
-      
+      const dateNeeded = row.children[3].textContent.trim();
+
       const matchesSearch = ref.includes(searchTerm) || chemical.includes(searchTerm);
       const matchesDate = filterDateByMonthYear(dateNeeded, filterMonth, filterYear);
-      
+
       if (matchesSearch && matchesDate) {
         row.style.display = '';
         chemicalVisibleCount++;
@@ -196,28 +224,26 @@
         row.style.display = 'none';
       }
     });
-    document.getElementById('noChemicalResults').style.display = chemicalVisibleCount === 0 && chemicalRows.length > 0 ? 'block' : 'none';
+    document.getElementById('noChemicalResults').style.display =
+      chemicalVisibleCount === 0 && chemicalRows.length > 0 ? 'block' : 'none';
   }
 
   function filterDateByMonthYear(dateStr, month, year) {
     if (!month && !year) return true;
-    
-    // Parse date string - handle formats like "2025-01-15" or "01/15/2025"
+
     let date;
     if (dateStr.includes('-')) {
-      // Format: YYYY-MM-DD
       const parts = dateStr.split('-');
       date = new Date(parts[0], parts[1] - 1, parts[2]);
     } else if (dateStr.includes('/')) {
-      // Format: MM/DD/YYYY
       date = new Date(dateStr);
     } else {
       return true;
     }
-    
+
     const dateMonth = String(date.getMonth() + 1).padStart(2, '0');
     const dateYear = String(date.getFullYear());
-    
+
     if (month && year) {
       return dateMonth === month && dateYear === year;
     } else if (month) {
@@ -228,8 +254,41 @@
     return true;
   }
 
+  function markUpcomingAndPast() {
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
+    document.querySelectorAll('.equipment-row, .chemical-row').forEach(row => {
+      const dn = (row.dataset.dateneeded || '').trim();
+      const badge = row.querySelector('.when-badge');
+      if (!badge || !dn) return;
+
+      let d;
+      if (dn.includes('-')) {
+        const parts = dn.split('-');
+        d = new Date(parts[0], parts[1] - 1, parts[2]);
+      } else if (dn.includes('/')) {
+        d = new Date(dn);
+      } else {
+        badge.style.display = 'none';
+        return;
+      }
+      d.setHours(0,0,0,0);
+
+      if (d >= today) {
+        badge.textContent = 'Upcoming';
+        badge.classList.add('when-upcoming');
+      } else {
+        badge.textContent = 'Past';
+        badge.classList.add('when-past');
+      }
+    });
+  }
+
   document.getElementById('searchInput').addEventListener('keyup', filterRows);
   document.getElementById('filterMonth').addEventListener('change', filterRows);
   document.getElementById('filterYear').addEventListener('change', filterRows);
+
+  markUpcomingAndPast();
 </script>
 {% endblock %}
