@@ -189,6 +189,24 @@ def _require_admin():
     if role != 'admin':
         abort(403)
 
+def add_labitem_maintenance_columns():
+    """One-time helper to add maintenance columns to LabItem without dropping data."""
+    from sqlalchemy import text
+    conn = db.engine.connect()
+    try:
+        conn.execute(text(
+            "ALTER TABLE lab_item ADD COLUMN maintenance_status VARCHAR(100);"
+        ))
+    except Exception as e:
+        print("maintenance_status column may already exist:", e)
+    try:
+        conn.execute(text(
+            "ALTER TABLE lab_item ADD COLUMN maintenance_notes VARCHAR(255);"
+        ))
+    except Exception as e:
+        print("maintenance_notes column may already exist:", e)
+    conn.close()
+
 # -------------------------
 # Routes
 # -------------------------
@@ -539,45 +557,63 @@ def view_inventory():
     notifications = _get_notifications()
     return render_template('inventory.html', items=items, notifications=notifications)
 
-@app.route('/inventory/add', methods=['GET', 'POST'])
+@app.route("/inventory/add", methods=["GET", "POST"])
 @login_required
-@role_required(['staff', 'admin'])
+@role_required(["staff", "admin"])
 def add_lab_item():
-    if request.method == 'POST':
-        name = request.form['name'].strip()
-        stock = request.form['stock']
-        description = request.form['description']
+    if request.method == "POST":
+        name = request.form["name"].strip()
+        stock = request.form["stock"]
+        description = request.form["description"]
+        maintenance_status = request.form.get("maintenance_status", "").strip()
+        maintenance_notes = request.form.get("maintenance_notes", "").strip()
 
         if not name or not stock.isdigit() or int(stock) < 0:
             flash("Valid name and stock count are required.", "danger")
-            return redirect('/inventory/add')
+            return redirect("/inventory/add")
 
-        item = LabItem(name=name, stock=int(stock), description=description)
+        item = LabItem(
+            name=name,
+            stock=int(stock),
+            description=description,
+            maintenance_status=maintenance_status,
+            maintenance_notes=maintenance_notes,
+        )
         db.session.add(item)
         db.session.commit()
-        return redirect('/inventory')
-    return render_template('inventory_form.html', mode='Add', item=None)
+        flash("Inventory item added successfully.", "success")
+        return redirect("/inventory")
 
-@app.route('/inventory/edit/<int:item_id>', methods=['GET', 'POST'])
+    return render_template("inventory_form.html", mode="Add", item=None)
+
+@app.route("/inventory/edit/<int:item_id>", methods=["GET", "POST"])
 @login_required
-@role_required(['staff', 'admin'])
+@role_required(["staff", "admin"])
 def edit_lab_item(item_id):
     item = LabItem.query.get_or_404(item_id)
-    if request.method == 'POST':
-        name = request.form['name'].strip()
-        stock = request.form['stock']
-        description = request.form['description']
+
+    if request.method == "POST":
+        name = request.form["name"].strip()
+        stock = request.form["stock"]
+        description = request.form["description"]
+        maintenance_status = request.form.get("maintenance_status", "").strip()
+        maintenance_notes = request.form.get("maintenance_notes", "").strip()
 
         if not name or not stock.isdigit() or int(stock) < 0:
             flash("Valid name and stock count are required.", "danger")
-            return redirect(f'/inventory/edit/{item.id}')
+            return redirect(f"/inventory/edit/{item.id}")
 
         item.name = name
         item.stock = int(stock)
         item.description = description
+        item.maintenance_status = maintenance_status
+        item.maintenance_notes = maintenance_notes
+
         db.session.commit()
-        return redirect('/inventory')
-    return render_template('inventory_form.html', mode='Edit', item=item)
+        flash("Inventory item updated successfully.", "success")
+        return redirect("/inventory")
+
+    return render_template("inventory_form.html", mode="Edit", item=item)
 
 @app.route('/inventory/print-pdf')
 @login_required
@@ -969,6 +1005,17 @@ def receipt_chemical(form_id):
     if not _can_view_receipt(owner_id):
         abort(403)
     return render_template('receipt_chemical.html', form=form)
+
+@app.route('/usage-history')
+@login_required
+@role_required(['staff', 'admin'])
+def usage_history():
+    # Use approved ReleaseForm records as usage source
+    forms = ReleaseForm.query.filter_by(status='approved').order_by(
+        ReleaseForm.date_needed.asc()
+    ).all()
+
+    return render_template('usage_history.html', forms=forms)
 
 # -------------------------
 # View Submitted Forms -> admin

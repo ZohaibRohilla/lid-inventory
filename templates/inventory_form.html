@@ -36,7 +36,7 @@
 
   <div class="card">
     <form method="POST">
-      <div class="grid">
+            <div class="grid">
         <div class="field">
           <label for="name">Name</label>
           <input id="name" class="input" name="name" required
@@ -47,6 +47,22 @@
           <label for="stock">Stock</label>
           <input id="stock" class="input" type="number" name="stock" min="0" required
                  value="{{ item.stock if item else 0 }}">
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="maintenance_status">Maintenance Status</label>
+          <input id="maintenance_status" class="input" name="maintenance_status"
+                 placeholder="e.g., OK, Needs Calibration"
+                 value="{{ item.maintenance_status if item else '' }}">
+        </div>
+
+        <div class="field">
+          <label for="maintenance_notes">Maintenance Notes</label>
+          <input id="maintenance_notes" class="input" name="maintenance_notes"
+                 placeholder="Short note about last maintenance"
+                 value="{{ item.maintenance_notes if item else '' }}">
         </div>
       </div>
 

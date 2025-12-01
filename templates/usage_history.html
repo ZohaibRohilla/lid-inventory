@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}Usage History{% endblock %}
+
+{% block content %}
+<style>
+  .usage h2{ margin:6px 0 14px; }
+  .panel{
+    background:#fff; border:1px solid #e5e7eb; border-radius:12px;
+    padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  table{ width:100%; border-collapse:collapse; margin-top:10px; }
+  thead th{
+    text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
+  }
+  tbody td{
+    padding:8px 12px; border-top:1px solid #f1f5f9; font-size:14px;
+  }
+  tbody tr:hover{ background:#f9fafb; }
+  .muted{ color:#6b7280; font-size:13px; }
+  .badge{
+    display:inline-block; padding:3px 8px; border-radius:999px; font-size:12px;
+    border:1px solid #e5e7eb; background:#fff;
+  }
+</style>
+
+<div class="usage">
+  <h2>Usage History</h2>
+
+  <div class="panel">
+    {% if forms %}
+      <table>
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Date Needed</th>
+            <th>Submitted At</th>
+            <th>Equipment</th>
+            <th>Qty</th>
+            <th>Instructor</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in forms %}
+          <tr>
+            <td class="muted">{{ f.ref_code or '—' }}</td>
+            <td>{{ f.date_needed or '—' }}</td>
+            <td class="muted">
+              {% if f.submitted_at %}
+                {{ f.submitted_at.strftime('%Y-%m-%d %H:%M') }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>{{ f.equipment }}</td>
+            <td>{{ f.qty }}</td>
+            <td>{{ f.instructor or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="muted">No approved equipment requests yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

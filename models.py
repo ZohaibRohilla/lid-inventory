@@ -58,6 +58,10 @@ class LabItem(db.Model):
     stock = db.Column(db.Integer, default=0)
     description = db.Column(db.String(255))
 
+    # New fields for maintenance
+    maintenance_status = db.Column(db.String(100), nullable=True)   # e.g., "OK", "Needs Calibration"
+    maintenance_notes = db.Column(db.String(255), nullable=True)    # free-form notes
+
 class ChemicalForm(db.Model):
     id = db.Column(db.Integer, primary_key=True)
 

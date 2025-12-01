@@ -264,6 +264,8 @@
              class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
           <a href="{{ url_for('borrowed_equipment') }}"
              class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+          <a href="{{ url_for('usage_history') }}"
+             class="{% if request.endpoint == 'usage_history' %}active{% endif %}">Usage History</a>
           <a href="{{ url_for('damage_form') }}"
              class="{% if request.endpoint == 'damage_form' %}active{% endif %}">Damaged Materials Form</a>
           <a href="{{ url_for('approvals_dashboard') }}"
@@ -277,6 +279,8 @@
              class="{% if request.endpoint in ['view_inventory','add_lab_item','edit_lab_item'] %}active{% endif %}">View Equipment Inventory</a>
           <a href="{{ url_for('borrowed_equipment') }}"
              class="{% if request.endpoint == 'borrowed_equipment' %}active{% endif %}">Borrowed Equipment</a>
+          <a href="{{ url_for('usage_history') }}"
+             class="{% if request.endpoint == 'usage_history' %}active{% endif %}">Usage History</a>
           <a href="{{ url_for('view_submitted_forms') }}"
              class="{% if request.endpoint in ['view_submitted_forms','view_equipment_forms','view_chemical_forms','view_damage_forms'] %}active{% endif %}">View Submitted Forms</a>
           <a href="{{ url_for('user_management') }}"
