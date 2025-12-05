@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% block title %}ML Predictive Board{% endblock %}
+
+{% block content %}
+<style>
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+  .kpi{font-size:24px;font-weight:800;margin-top:4px}
+  .muted{color:#6b7280;font-size:12px}
+
+  .layout{display:grid;grid-template-columns:2.1fr 1.3fr;gap:14px}
+  .filters{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+  .input, .select{
+    padding:8px 10px;border:1px solid #e5e7eb;border-radius:10px;font-size:13px;
+  }
+  .btn{
+    padding:8px 12px;border-radius:10px;border:1px solid #e5e7eb;
+    background:#111827;color:#fff;font-size:13px;cursor:pointer;
+  }
+  .btn-secondary{
+    padding:8px 10px;border-radius:10px;border:1px solid #e5e7eb;
+    background:#f9fafb;color:#111827;font-size:13px;text-decoration:none;cursor:pointer;
+  }
+
+  .tablewrap{
+    background:#fff;border:1px solid #e5e7eb;border-radius:12px;
+    display:flex;flex-direction:column;max-height:420px;
+  }
+  .table-scroll{
+    overflow-y:auto; /* only table body scrolls */
+  }
+
+  table{width:100%;border-collapse:collapse}
+  thead th{
+    background:#0a0a0a;color:#fff;text-align:left;
+    padding:8px 10px;font-size:13px;position:sticky;top:0;z-index:1;
+  }
+  tbody td{border-top:1px solid #f1f5f9;padding:8px 10px;font-size:13px}
+  tbody tr:hover{background:#f9fafb}
+
+  .badge{
+    display:inline-block;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:600;
+  }
+  .badge.OK{background:#ecfdf5;color:#166534;border:1px solid #bbf7d0}
+  .badge.Reorder{background:#fffbeb;color:#92400e;border:1px solid #fed7aa}
+  .badge.At\ Risk{background:#fffbeb;color:#92400e;border:1px solid #fed7aa}
+  .badge.Stockout{background:#fce8e8;color:#8b1d1d;border:1px solid #f7caca}
+
+  .panel{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px}
+  .panel h3{margin:0 0 6px;font-size:14px}
+</style>
+
+<h2 style="margin-bottom:10px;">ML Predictive Board</h2>
+
+<div class="grid">
+  <div class="card">
+    <div>Total Items with Forecast</div>
+    <div class="kpi">{{ summary.total_items or 0 }}</div>
+    <div class="muted">Inventory items included in the ML model.</div>
+  </div>
+  <div class="card">
+    <div>Low Stock (≤ 3)</div>
+    <div class="kpi">{{ summary.low_stock_count or 0 }}</div>
+    <div class="muted">Items currently at or below the buffer level.</div>
+  </div>
+  <div class="card">
+    <div>At Risk / Stockout</div>
+    <div class="kpi">{{ summary.at_risk_count or 0 }}</div>
+    <div class="muted">Items flagged as Reorder, At Risk, or Stockout.</div>
+  </div>
+  <div class="card">
+    <div>Total Forecasted Demand</div>
+    <div class="kpi">{{ summary.forecast_sum or 0 }}</div>
+    <div class="muted">Predicted usage for the next {{ summary.horizon_days }} days.</div>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- LEFT: main ML forecast table -->
+  <div>
+    <div class="filters">
+      <input class="input" id="searchInput" placeholder="Search item name" value="{{ q or '' }}">
+      <select class="select" id="horizonSelect">
+        <option value="30" {% if horizon == '30' %}selected{% endif %}>Next 30 days</option>
+        <option value="60" {% if horizon == '60' %}selected{% endif %}>Next 60 days</option>
+        <option value="90" {% if horizon == '90' %}selected{% endif %}>Next 90 days</option>
+      </select>
+      <select class="select" id="recentSelect">
+        <option value="90" {% if recent == '90' %}selected{% endif %}>Use last 90 days</option>
+        <option value="180" {% if recent == '180' %}selected{% endif %}>Use last 180 days</option>
+      </select>
+      <button class="btn" type="button" onclick="applyFilters()">Apply</button>
+      <button class="btn-secondary" type="button" onclick="resetFilters()">Reset</button>
+    </div>
+
+    <p class="muted" style="margin-bottom:8px;">
+      The forecast uses a scikit-learn linear regression model. It looks at the last
+      {{ summary.recent_days }} days of approved equipment usage, fits a trend line,
+      then predicts total demand for the next {{ summary.horizon_days }} days.
+      The reorder point is computed from the average daily demand with a safety factor.
+    </p>
+
+    <div class="tablewrap">
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th style="width:70px;">Stock</th>
+              <th style="width:120px;">Last {{ summary.recent_days }} Days</th>
+              <th style="width:140px;">Forecast (Next {{ summary.horizon_days }}d)</th>
+              <th style="width:110px;">Reorder Point</th>
+              <th style="width:90px;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if items %}
+              {% for row in items %}
+              <tr>
+                <td>{{ row.name }}</td>
+                <td>{{ row.stock }}</td>
+                <td>{{ row.last_window_total }}</td>
+                <td>{{ row.forecast }}</td>
+                <td>{{ row.reorder_point }}</td>
+                <td><span class="badge {{ row.status | replace(' ', '\\ ') }}">{{ row.status }}</span></td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="6" class="muted">No items match the current filters.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: top 5 predictions + quick summary -->
+  <div>
+    <div class="panel">
+      <h3>Top 5 Predicted Equipment (Next {{ summary.horizon_days }} days)</h3>
+      <table style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding:6px 8px;">Item</th>
+            <th style="text-align:right;padding:6px 8px;width:90px;">Forecast Qty</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% set top5 = (items | sort(attribute='forecast', reverse=True))[:5] %}
+          {% if top5 %}
+            {% for row in top5 %}
+            <tr>
+              <td style="padding:6px 8px;">{{ row.name }}</td>
+              <td style="padding:6px 8px;text-align:right;">{{ row.forecast }}</td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr><td colspan="2" class="muted" style="padding:6px 8px;">No forecast data available yet.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel" style="margin-top:10px;">
+      <h3>How to read this board</h3>
+      <p class="muted">
+        This board summarizes past usage and ML-based predictions per item. Items near or below
+        the reorder point with high forecasted demand should be prioritized for replenishment.
+      </p>
+      <p class="muted">
+        Use the search and horizon controls to simulate different planning windows
+        (e.g., next 30 vs 60 days).
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+  function applyFilters(){
+    const q = document.getElementById('searchInput').value || '';
+    const horizon = document.getElementById('horizonSelect').value;
+    const recent = document.getElementById('recentSelect').value;
+
+    const params = new URLSearchParams(window.location.search);
+    if (q) params.set('q', q); else params.delete('q');
+    params.set('horizon', horizon);
+    params.set('recent', recent);
+
+    window.location = "{{ url_for('predictive_board') }}?" + params.toString();
+  }
+
+  function resetFilters(){
+    document.getElementById('searchInput').value = '';
+    document.getElementById('horizonSelect').value = '30';
+    document.getElementById('recentSelect').value = '90';
+    window.location = "{{ url_for('predictive_board') }}";
+  }
+</script>
+{% endblock %}

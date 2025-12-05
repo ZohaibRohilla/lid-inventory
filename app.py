@@ -7,6 +7,8 @@ from uuid import uuid4
 import math
 from collections import defaultdict, Counter
 from weasyprint import HTML
+from sklearn.linear_model import LinearRegression
+import numpy as np
 
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
@@ -156,6 +158,54 @@ def _last_n_month_keys(n=6, today=None):
     keys.reverse()
     return keys
 
+def ml_forecast_from_series(daily_series, horizon_days=30):
+    """
+    ML forecast using scikit-learn linear regression.
+
+    Treats each day in the historical series as a time step (x = 0,1,2,...)
+    and fits a straight line qty = a*x + b, then projects forward horizon_days.
+    Returns the total predicted demand over the next horizon_days.
+    """
+    if not daily_series:
+        return 0
+
+    values = list(daily_series.values())
+    n = len(values)
+    if n == 0:
+        return 0
+
+    # x = [0, 1, ..., n-1], y = daily qty
+    X = np.arange(n).reshape(-1, 1)
+    y = np.array(values, dtype=float)
+
+    # If all values are the same, just use that as constant demand
+    if np.all(y == y[0]):
+        return int(max(y[0] * horizon_days, 0))
+
+    model = LinearRegression()
+    model.fit(X, y)
+
+    # Predict for the next horizon_days
+    future_X = np.arange(n, n + horizon_days).reshape(-1, 1)
+    future_pred = model.predict(future_X)
+
+    # Clip negatives to zero
+    future_pred = np.clip(future_pred, 0, None)
+
+    return int(round(float(future_pred.sum())))
+
+
+def reorder_point_from_series(daily_series, lead_time_days=7, safety_factor=1.2):
+    """
+    Compute a simple reorder point from the historical average daily demand.
+    """
+    if not daily_series:
+        return 0
+
+    values = list(daily_series.values())
+    avg = sum(values) / len(values) if values else 0.0
+    return int(math.ceil(avg * max(lead_time_days, 1) * safety_factor))
+
 # -------------------------
 # Auth & Role Guards
 # -------------------------
@@ -221,20 +271,56 @@ def home():
 def main_menu():
     role = _normalize_legacy(session.get('role'))
 
-    # Overdue equipment (only items not returned)
-    items = Equipment.query.filter_by(is_returned=False).all()
-    overdue_alerts = check_overdue_items(items)
-
-    # Low stock inventory alerts (threshold 3)
-    lab_items = LabItem.query.all()
-    low_stock_alerts = check_low_stock(lab_items, threshold=3)
-
-    # Notifications for bell dropdown
+    # Role-based notifications
     notifications = []
-    if overdue_alerts:
-        notifications.extend(overdue_alerts)
-    if low_stock_alerts:
-        notifications.extend(low_stock_alerts)
+
+    if role in ('staff', 'admin'):
+        # Staff/admin: lab-wide low stock + all overdue items
+        items = Equipment.query.filter_by(is_returned=False).all()
+        overdue_alerts = check_overdue_items(items)
+
+        labitems = LabItem.query.all()
+        lowstock_alerts = check_low_stock(labitems, threshold=3)
+
+        if overdue_alerts:
+            notifications.extend(overdue_alerts)
+        if lowstock_alerts:
+            notifications.extend(lowstock_alerts)
+
+    elif role == 'faculty':
+        # Faculty: only overdue items they personally borrowed.
+        # checked_out_by is populated from the ReleaseForm.instructor field,
+        # so we match on that same instructor name.
+
+        faculty_name = session.get('instructor_name')
+
+        if not faculty_name:
+            # Fall back to username; make sure this matches the value used
+            # in the Instructor field on the Release Form for this faculty.
+            uid = session.get('user_id')
+            if uid:
+                user = User.query.get(uid)
+                if user:
+                    faculty_name = user.username  # adjust if you later add full_name
+
+        if faculty_name:
+            my_items = Equipment.query.filter_by(
+                is_returned=False,
+                checked_out_by=faculty_name
+            ).all()
+            overdue_alerts = check_overdue_items(my_items)
+            if overdue_alerts:
+                notifications.extend(overdue_alerts)
+
+    # Ensure notifications are unique (avoid accidental duplicates)
+    seen = set()
+    unique_notifications = []
+    for n in notifications:
+        msg = str(n)
+        if msg not in seen:
+            seen.add(msg)
+            unique_notifications.append(n)
+    notifications = unique_notifications
 
     # Top Borrowed Equipment (last 6 months by qty)
     top_borrowed = []
@@ -1319,7 +1405,12 @@ def predictive_board():
         daily = _daily_series_from_points(pts_recent, window_start, today) if pts_recent else {}
         last_90_total = sum(daily.values()) if daily else 0
 
-        forecast, reorder_point = _forecast_simple(daily, horizon_days=horizon_days, lead_time_days=7)
+        # ML forecast using scikit-learn
+        forecast = ml_forecast_from_series(daily, horizon_days=horizon_days)
+
+        # Reorder point from average demand
+        reorder_point = reorder_point_from_series(daily, lead_time_days=7, safety_factor=1.2)
+
         status, badge = _status_from(stock, reorder_point, forecast)
 
         if stock <= 3:
@@ -1370,7 +1461,7 @@ def predictive_board():
     unique_borrowers = len(set(instr_eq + instr_ch))
 
     return render_template(
-        'predictive_board.html',
+        'predictive_ml.html',
         summary=summary,
         items=items_out,
         months=month_keys,
