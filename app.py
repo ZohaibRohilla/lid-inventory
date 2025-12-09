@@ -6,14 +6,30 @@ from functools import wraps
 from uuid import uuid4
 import math
 from collections import defaultdict, Counter
-from weasyprint import HTML
 from sklearn.linear_model import LinearRegression
 import numpy as np
+from pdf_utils import html_string_to_pdf
+import os
 
 app = Flask(__name__)
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
+
+# Database configuration - support both SQLite (local) and PostgreSQL (production)
+database_url = os.environ.get('DATABASE_URL')
+if database_url:
+    # Railway provides DATABASE_URL for PostgreSQL
+    # Handle the postgresql:// vs postgresql+psycopg2:// URL scheme
+    if database_url.startswith('postgresql://'):
+        database_url = database_url.replace('postgresql://', 'postgresql+psycopg2://', 1)
+    app.config['SQLALCHEMY_DATABASE_URI'] = database_url
+else:
+    # Use SQLite for local development
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///database.db'
+
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.secret_key = 'your_secret_key'  # Replace with a secure random key
+
+# Secret key configuration - use environment variable in production
+app.secret_key = os.environ.get('SECRET_KEY', 'your_secret_key')  # Replace with a secure random key
+
 db.init_app(app)
 
 with app.app_context():
@@ -705,9 +721,6 @@ def edit_lab_item(item_id):
 @login_required
 @role_required(['staff', 'admin'])
 def print_inventory_pdf():
-    from weasyprint import HTML
-    from datetime import datetime
-    
     items = LabItem.query.all()
     
     # Generate HTML for PDF
@@ -717,65 +730,6 @@ def print_inventory_pdf():
     <head>
         <meta charset="utf-8">
         <title>Equipment Inventory Report</title>
-        <style>
-            @page {{
-                size: A4;
-                margin: 2cm;
-            }}
-            body {{
-                font-family: Arial, sans-serif;
-                color: #111827;
-            }}
-            .header {{
-                text-align: center;
-                margin-bottom: 30px;
-                border-bottom: 2px solid #f6c223;
-                padding-bottom: 15px;
-            }}
-            .header h1 {{
-                margin: 0;
-                font-size: 24px;
-                color: #111827;
-            }}
-            .header p {{
-                margin: 5px 0 0 0;
-                font-size: 12px;
-                color: #6b7280;
-            }}
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 20px;
-            }}
-            thead th {{
-                background: #0a0a0a;
-                color: white;
-                padding: 12px;
-                text-align: left;
-                font-weight: 700;
-            }}
-            tbody td {{
-                padding: 10px 12px;
-                border-bottom: 1px solid #e5e7eb;
-            }}
-            tbody tr:hover {{
-                background: #f9fafb;
-            }}
-            .badge {{
-                display: inline-block;
-                padding: 4px 8px;
-                border-radius: 999px;
-                border: 1px solid #e5e7eb;
-                font-size: 11px;
-                background: #fff;
-            }}
-            .footer {{
-                margin-top: 40px;
-                text-align: center;
-                font-size: 11px;
-                color: #6b7280;
-            }}
-        </style>
     </head>
     <body>
         <div class="header">
@@ -801,11 +755,11 @@ def print_inventory_pdf():
         for item in items:
             stock = int(item.stock)
             if stock <= 0:
-                status = '<span class="badge">Out of Stock</span>'
+                status = 'Out of Stock'
             elif stock < 3:
-                status = '<span class="badge">Low</span>'
+                status = 'Low'
             else:
-                status = '<span class="badge">OK</span>'
+                status = 'OK'
             
             description = item.description if item.description else '—'
             
@@ -813,14 +767,14 @@ def print_inventory_pdf():
                 <tr>
                     <td>{item.name}</td>
                     <td>{item.stock}</td>
-                    <td style="color: #6b7280;">{description}</td>
+                    <td>{description}</td>
                     <td>{status}</td>
                 </tr>
             """
     else:
         html_content += """
                 <tr>
-                    <td colspan="4" style="text-align:center; color:#6b7280;">No inventory items yet.</td>
+                    <td colspan="4">No inventory items yet.</td>
                 </tr>
         """
     
@@ -836,7 +790,7 @@ def print_inventory_pdf():
     """
     
     # Generate PDF
-    pdf = HTML(string=html_content).write_pdf()
+    pdf = html_string_to_pdf(html_content)
     
     # Return as download
     response = Response(pdf, mimetype='application/pdf')
@@ -1262,12 +1216,6 @@ def export_chemical_csv():
 @login_required
 @role_required(['admin'])
 def export_equipment_pdf():
-    try:
-        from weasyprint import HTML
-    except Exception as e:
-        flash(f"WeasyPrint not available: {e}", "danger")
-        return redirect(url_for('view_equipment_forms'))
-
     base = ReleaseForm.query.filter(ReleaseForm.status == 'approved').all()
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
@@ -1280,7 +1228,7 @@ def export_equipment_pdf():
     forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
 
     html_str = render_template('pdf_equipment.html', forms=forms, q=q, month=month, year=year, generated_at=datetime.utcnow())
-    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    pdf = html_string_to_pdf(html_str, base_url=request.url_root)
     filename = "equipment_release_forms.pdf"
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": f"attachment; filename={filename}"})
@@ -1289,12 +1237,6 @@ def export_equipment_pdf():
 @login_required
 @role_required(['admin'])
 def export_chemical_pdf():
-    try:
-        from weasyprint import HTML
-    except Exception as e:
-        flash(f"WeasyPrint not available: {e}", "danger")
-        return redirect(url_for('view_chemical_forms'))
-
     base = ChemicalForm.query.filter(ChemicalForm.status == 'approved').all()
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
@@ -1307,7 +1249,7 @@ def export_chemical_pdf():
     forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
 
     html_str = render_template('pdf_chemical.html', forms=forms, q=q, month=month, year=year, generated_at=datetime.utcnow())
-    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    pdf = html_string_to_pdf(html_str, base_url=request.url_root)
     filename = "chemical_release_forms.pdf"
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": f"attachment; filename={filename}"})
@@ -1316,12 +1258,6 @@ def export_chemical_pdf():
 @login_required
 @role_required(['admin'])
 def export_damage_pdf():
-    try:
-        from weasyprint import HTML
-    except Exception as e:
-        flash(f"WeasyPrint not available: {e}", "danger")
-        return redirect(url_for('view_damage_forms'))
-
     base = DamageForm.query.all()
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
@@ -1334,7 +1270,7 @@ def export_damage_pdf():
     forms.sort(key=lambda f: f.id, reverse=True)
 
     html_str = render_template('pdf_damage.html', forms=forms, q=q, month=month, year=year, generated_at=datetime.utcnow())
-    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    pdf = html_string_to_pdf(html_str, base_url=request.url_root)
     filename = "damage_reports.pdf"
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": f"attachment; filename={filename}"})
@@ -1637,12 +1573,6 @@ def export_predictive_csv():
 @login_required
 @role_required(['admin', 'staff'])
 def export_predictive_pdf():
-    try:
-        from weasyprint import HTML
-    except Exception as e:
-        flash(f"WeasyPrint not available: {e}", "danger")
-        return redirect(url_for('predictive_board'))
-
     q = (request.args.get('q') or '').strip().lower()
     try:
         horizon_days = int(request.args.get('horizon', '30'))
@@ -1700,7 +1630,7 @@ def export_predictive_pdf():
         items=items_out,
         generated_at=datetime.utcnow()
     )
-    pdf = HTML(string=html_str, base_url=request.url_root).write_pdf()
+    pdf = html_string_to_pdf(html_str, base_url=request.url_root)
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": "attachment; filename=predictive_board.pdf"})
 
