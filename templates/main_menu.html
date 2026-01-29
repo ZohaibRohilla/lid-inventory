@@ -3,7 +3,6 @@
 
 {% block content %}
 <style>
-  /* Scoped to this page */
   .dash h2{ margin:6px 0 14px; }
   .panel{
     background:#fff; border:1px solid #e5e7eb; border-radius:12px;
@@ -16,96 +15,121 @@
   .dashboard-grid{
     display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;
   }
-  
-  .calendar-container{
-    max-width:100%;
+
+  .inventory-table{
+    width:100%; border-collapse:collapse; font-size:13px;
   }
-  .calendar{
-    width:100%; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
-    background:#fff;
+  .inventory-table thead{
+    background:#f3f4f6; border-bottom:1px solid #d1d5db;
   }
-  .calendar-header{
-    background:#0a0a0a; color:#fff; padding:12px; display:flex; justify-content:space-between;
-    align-items:center; font-weight:700; font-size:16px;
+  .inventory-table th{
+    padding:10px 12px; text-align:left; font-weight:700; color:#374151;
   }
-  .calendar-header button{
-    background:none; border:none; color:#fff; cursor:pointer; font-size:18px; padding:2px 8px;
+  .inventory-table td{
+    padding:10px 12px; border-bottom:1px solid #f1f5f9;
   }
-  .calendar-header button:hover{ background:#1f2937; border-radius:6px; }
-  .calendar-weekdays{
-    display:grid; grid-template-columns:repeat(7, 1fr); gap:0; padding:8px;
-    background:#f9fafb; border-bottom:1px solid #e5e7eb;
-  }
-  .calendar-weekdays div{
-    text-align:center; font-weight:700; font-size:12px; color:#6b7280; padding:4px 0;
-  }
-  .calendar-days{
-    display:grid; grid-template-columns:repeat(7, 1fr); gap:0; padding:8px;
-  }
-  .calendar-day{
-    text-align:center; padding:8px; font-size:13px; cursor:pointer; border-radius:6px;
-    transition:background-color .15s;
-  }
-  .calendar-day:hover{ background:#f3f4f6; }
-  .calendar-day.other-month{ color:#d1d5db; }
-  .calendar-day.today{ background:#1677ff; color:#fff; font-weight:700; }
-  .calendar-day.selected{ background:#dbeafe; color:#0c4a6e; font-weight:700; }
+  .inventory-table tbody tr:hover{ background:#f9fafb; }
+  .status-normal{ background:#d1fae5; color:#065f46; padding:4px 8px; border-radius:4px; font-weight:600; font-size:11px; }
+  .status-low{ background:#fee2e2; color:#7f1d1d; padding:4px 8px; border-radius:4px; font-weight:600; font-size:11px; }
   
   .chart-container{
     position:relative; width:100%; height:250px;
   }
-  
-  .top-borrowed{
-    max-height:240px; overflow-y:auto;
+
+  /* Fixed-size calendar tile, no internal scroll */
+  #calendar{
+    max-height:260px;
   }
-  .top-borrowed-item{
-    display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid #f1f5f9;
-    font-size:13px;
+  .fc-scroller-harness, .fc-scroller{
+    max-height:220px !important;
   }
-  .top-borrowed-item:last-child{ border-bottom:none; }
-  .top-borrowed-name{ font-weight:600; color:#111827; }
-  .top-borrowed-count{ background:#dbeafe; color:#0c4a6e; padding:4px 8px; border-radius:6px; font-weight:600; font-size:11px; }
-  
+
   @media (max-width:1200px){ .dashboard-grid{ grid-template-columns:1fr; } }
 </style>
 
 <div class="dash">
   <div class="dashboard-grid">
-    <!-- Calendar (Large) -->
+    <!-- Schedule Calendar using FullCalendar -->
     <div class="panel">
-      <div class="calendar-container">
-        <div class="calendar">
-          <div class="calendar-header">
-            <button id="prevMonth">&lt;</button>
-            <div id="monthYear"></div>
-            <button id="nextMonth">&gt;</button>
-          </div>
-          <div class="calendar-weekdays">
-            <div>Sun</div>
-            <div>Mon</div>
-            <div>Tue</div>
-            <div>Wed</div>
-            <div>Thu</div>
-            <div>Fri</div>
-            <div>Sat</div>
-          </div>
-          <div class="calendar-days" id="calendarDays"></div>
-        </div>
-      </div>
+      <h3 style="margin:0 0 12px 0;">Schedule</h3>
+
+      <!-- FullCalendar styles -->
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.css">
+
+      <!-- Calendar container -->
+      <div id="calendar"></div>
+
+      <!-- FullCalendar script -->
+      <script src="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.js"></script>
+
+      <!-- Calendar initialization -->
+      <script>
+        document.addEventListener('DOMContentLoaded', function () {
+          const calendarEl = document.getElementById('calendar');
+
+          const calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            height: 260,
+            contentHeight: 220,
+            events: '/calendar-events',
+
+            eventDidMount: function (info) {
+              const today = new Date().toISOString().slice(0, 10);
+
+              if (info.event.end) {
+                const endDate = info.event.end.toISOString().slice(0, 10);
+
+                if (endDate === today) {
+                  info.el.style.backgroundColor = '#ff9800';
+                  info.el.style.borderColor = '#ff9800';
+                } else {
+                  info.el.style.backgroundColor = '#2196f3';
+                  info.el.style.borderColor = '#2196f3';
+                }
+              } else {
+                info.el.style.backgroundColor = '#2196f3';
+                info.el.style.borderColor = '#2196f3';
+              }
+            }
+          });
+
+          calendar.render();
+        });
+      </script>
     </div>
     
-    <!-- Top Borrowed Equipment -->
+    <!-- Lab Inventory -->
     <div class="panel">
-      <h3 style="margin:0 0 12px 0;">Top Borrowed Equipment</h3>
-      <div class="top-borrowed">
-        {% for item in top_borrowed %}
-        <div class="top-borrowed-item">
-          <span class="top-borrowed-name">{{ item.name }}</span>
-          <span class="top-borrowed-count">{{ item.qty }}x</span>
-        </div>
-        {% else %}
-        <div class="empty">No borrowing data available yet.</div>
-        {% endfor %}
+      <h3 style="margin:0 0 12px 0;">Lab Inventory</h3>
+      <div style="max-height:240px; overflow-y:auto;">
+        <table class="inventory-table">
+          <thead>
+            <tr>
+              <th>Item Name</th>
+              <th>Current Stock</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in lab_inventory %}
+            <tr>
+              <td>{{ item.name }}</td>
+              <td>{{ item.stock }}</td>
+              <td>
+                {% if item.low_stock %}
+                <span class="status-low">Low</span>
+                {% else %}
+                <span class="status-normal">Normal</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="3" class="empty">No inventory data available.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -121,67 +145,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-  let currentDate = new Date();
-  
-  function renderCalendar() {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
-    
-    document.getElementById('monthYear').textContent = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
-    
-    const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const daysInPrevMonth = new Date(year, month, 0).getDate();
-    
-    const calendarDays = document.getElementById('calendarDays');
-    calendarDays.innerHTML = '';
-    
-    // Previous month's days
-    for (let i = firstDay - 1; i >= 0; i--) {
-      const day = document.createElement('div');
-      day.className = 'calendar-day other-month';
-      day.textContent = daysInPrevMonth - i;
-      calendarDays.appendChild(day);
-    }
-    
-    // Current month's days
-    const today = new Date();
-    for (let i = 1; i <= daysInMonth; i++) {
-      const day = document.createElement('div');
-      day.className = 'calendar-day';
-      day.textContent = i;
-      
-      if (year === today.getFullYear() && month === today.getMonth() && i === today.getDate()) {
-        day.classList.add('today');
-      }
-      
-      calendarDays.appendChild(day);
-    }
-    
-    // Next month's days
-    const totalCells = calendarDays.children.length;
-    const remainingCells = 42 - totalCells;
-    for (let i = 1; i <= remainingCells; i++) {
-      const day = document.createElement('div');
-      day.className = 'calendar-day other-month';
-      day.textContent = i;
-      calendarDays.appendChild(day);
-    }
-  }
-  
-  document.getElementById('prevMonth').addEventListener('click', () => {
-    currentDate.setMonth(currentDate.getMonth() - 1);
-    renderCalendar();
-  });
-  
-  document.getElementById('nextMonth').addEventListener('click', () => {
-    currentDate.setMonth(currentDate.getMonth() + 1);
-    renderCalendar();
-  });
-  
-  renderCalendar();
-  
-  // Monthly Trends Chart
   const trendsData = JSON.parse('{{ trends_data | tojson }}');
   if (trendsData && trendsData.labels && trendsData.labels.length > 0) {
     const ctx = document.getElementById('trendsChart').getContext('2d');

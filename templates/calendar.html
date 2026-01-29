@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+
+{% block title %}Schedule{% endblock %}
+
+{% block content %}
+  <h2>Schedule</h2>
+
+  <!-- FullCalendar styles -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.css">
+
+  <!-- Calendar container -->
+  <div id="calendar"></div>
+
+  <!-- FullCalendar script -->
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.js"></script>
+
+  <!-- Calendar initialization -->
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const calendarEl = document.getElementById('calendar');
+
+      const calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        height: 'auto',
+
+        // Load events from Flask JSON endpoint
+        events: '/calendar-events',
+
+        eventDidMount: function (info) {
+          const today = new Date().toISOString().slice(0, 10);
+
+          if (info.event.end) {
+            const endDate = info.event.end.toISOString().slice(0, 10);
+
+            if (endDate === today) {
+              // Return due today
+              info.el.style.backgroundColor = '#ff9800';
+              info.el.style.borderColor = '#ff9800';
+            } else {
+              // Currently in use
+              info.el.style.backgroundColor = '#2196f3';
+              info.el.style.borderColor = '#2196f3';
+            }
+          } else {
+            // In use, no end date recorded
+            info.el.style.backgroundColor = '#2196f3';
+            info.el.style.borderColor = '#2196f3';
+          }
+        }
+      });
+
+      calendar.render();
+    });
+  </script>
+{% endblock %}

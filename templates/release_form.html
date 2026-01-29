@@ -50,10 +50,59 @@
   @media (max-width: 1280px){
     .form-split{ grid-template-columns:1fr; }
   }
+  .alert{
+    padding:12px 16px; border-radius:8px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .alert-danger{ background:#fee2e2; border:1px solid #fecaca; color:#991b1b; }
+  .alert-warning{ background:#fef3c7; border:1px solid #fde68a; color:#92400e; }
+  .alert-success{ background:#dcfce7; border:1px solid #bbf7d0; color:#166534; }
+  .btn-close{ background:none; border:none; cursor:pointer; font-size:20px; opacity:0.7; }
+  .btn-close:hover{ opacity:1; }
+
+  /* Custom dropdown styles */
+  .custom-dropdown-wrapper{
+    position:relative; display:inline-block; width:100%;
+  }
+  .custom-dropdown-input{
+    width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:15px;
+    outline:none; transition:border-color .15s, box-shadow .15s; background:#fff; cursor:pointer;
+  }
+  .custom-dropdown-input:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
+  .custom-dropdown-menu{
+    position:absolute; top:100%; left:0; right:0; background:#fff; border:1px solid #e5e7eb; 
+    border-top:none; border-radius:0 0 10px 10px; max-height:200px; overflow-y:auto; z-index:10;
+    display:none; box-shadow:0 8px 22px rgba(0,0,0,.06);
+  }
+  .custom-dropdown-menu.active{ display:block; }
+  .custom-dropdown-item{
+    display:flex; justify-content:space-between; align-items:center; padding:10px 12px; 
+    border-bottom:1px solid #f1f5f9; cursor:pointer; font-size:14px;
+  }
+  .custom-dropdown-item:hover{ background:#f9fafb; }
+  .custom-dropdown-item-name{ flex:1; }
+  .custom-dropdown-delete-btn{
+    background:none; border:none; color:#ef4444; cursor:pointer; padding:0 4px; 
+    font-weight:600; font-size:14px; margin-left:8px;
+  }
+  .custom-dropdown-delete-btn:hover{ color:#dc2626; }
+
+
 </style>
 
 <div class="erf">
   <h2>Equipment Release Form</h2>
+  
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+  
   <form method="POST" action="{{ url_for('release_form') }}">
     <div class="form-split">
 
@@ -63,11 +112,31 @@
         <div class="grid">
           <div class="field">
             <label>Program</label>
-            <input class="input" name="program" required placeholder="Program">
+            <div class="custom-dropdown-wrapper">
+              <input class="custom-dropdown-input input" type="text" id="program-input" name="program" required placeholder="Start typing or click to select" >
+              <div class="custom-dropdown-menu" id="program-menu">
+                {% for program in programs %}
+                <div class="custom-dropdown-item" data-value="{{ program }}">
+                  <span class="custom-dropdown-item-name">{{ program }}</span>
+                  <button type="button" class="custom-dropdown-delete-btn" data-field="program" data-value="{{ program }}" onclick="event.stopPropagation(); deleteSuggestionInline(this); return false;">✕</button>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
           </div>
           <div class="field">
             <label>Subject/Course</label>
-            <input class="input" name="course" required placeholder="Subject/Course">
+            <div class="custom-dropdown-wrapper">
+              <input class="custom-dropdown-input input" type="text" id="subject-input" name="course" required placeholder="Start typing or click to select" >
+              <div class="custom-dropdown-menu" id="subject-menu">
+                {% for subject in subjects %}
+                <div class="custom-dropdown-item" data-value="{{ subject }}">
+                  <span class="custom-dropdown-item-name">{{ subject }}</span>
+                  <button type="button" class="custom-dropdown-delete-btn" data-field="course" data-value="{{ subject }}" onclick="event.stopPropagation(); deleteSuggestionInline(this); return false;">✕</button>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
           </div>
         </div>
         <div class="grid">
@@ -77,7 +146,17 @@
           </div>
           <div class="field">
             <label>Grade/Year Level and Section/Block</label>
-            <input class="input" name="section" placeholder="Grade/Year / Section / Block">
+            <div class="custom-dropdown-wrapper">
+              <input class="custom-dropdown-input input" type="text" id="grade-level-input" name="section" placeholder="Start typing or click to select" >
+              <div class="custom-dropdown-menu" id="grade-level-menu">
+                {% for level in grade_levels %}
+                <div class="custom-dropdown-item" data-value="{{ level }}">
+                  <span class="custom-dropdown-item-name">{{ level }}</span>
+                  <button type="button" class="custom-dropdown-delete-btn" data-field="section" data-value="{{ level }}" onclick="event.stopPropagation(); deleteSuggestionInline(this); return false;">✕</button>
+                </div>
+                {% endfor %}
+              </div>
+            </div>
           </div>
         </div>
         <div class="grid">
@@ -101,7 +180,7 @@
           </div>
           <div class="field">
             <label>Date Needed</label>
-            <input class="input" name="date_needed" type="date" required>
+            <input class="input" name="date_needed" type="date" required id="date_needed">
           </div>
         </div>
         <div class="grid">
@@ -129,9 +208,189 @@
       <a class="btn-secondary" href="{{ url_for('main_menu') }}">Cancel</a>
     </div>
   </form>
+
+  <!-- =================== Suggestion Management (Admin) =================== -->
+  {% if session.get('role') == 'admin' %}
+  <div class="panel" style="margin-top:24px;">
+    <div class="panel-title">Manage Suggestions</div>
+    
+    <!-- Programs -->
+    {% if programs %}
+    <div style="margin-bottom:16px;">
+      <h4 style="margin:0 0 8px 0; font-size:14px; color:#374151;">Programs</h4>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        {% for program in programs %}
+        <div style="display:flex; align-items:center; gap:6px; background:#f3f4f6; padding:6px 10px; border-radius:6px; font-size:13px;">
+          <span>{{ program }}</span>
+          <form method="POST" action="{{ url_for('delete_suggestion', field='program', value=program) }}" style="display:inline; margin:0;">
+            <button type="submit" style="background:none; border:none; color:#ef4444; cursor:pointer; padding:0; font-weight:600; font-size:14px;">✕</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    
+    <!-- Subjects -->
+    {% if subjects %}
+    <div style="margin-bottom:16px;">
+      <h4 style="margin:0 0 8px 0; font-size:14px; color:#374151;">Subjects/Courses</h4>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        {% for subject in subjects %}
+        <div style="display:flex; align-items:center; gap:6px; background:#f3f4f6; padding:6px 10px; border-radius:6px; font-size:13px;">
+          <span>{{ subject }}</span>
+          <form method="POST" action="{{ url_for('delete_suggestion', field='course', value=subject) }}" style="display:inline; margin:0;">
+            <button type="submit" style="background:none; border:none; color:#ef4444; cursor:pointer; padding:0; font-weight:600; font-size:14px;">✕</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    
+    <!-- Grade Levels -->
+    {% if grade_levels %}
+    <div>
+      <h4 style="margin:0 0 8px 0; font-size:14px; color:#374151;">Grade/Year Levels</h4>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">
+        {% for level in grade_levels %}
+        <div style="display:flex; align-items:center; gap:6px; background:#f3f4f6; padding:6px 10px; border-radius:6px; font-size:13px;">
+          <span>{{ level }}</span>
+          <form method="POST" action="{{ url_for('delete_suggestion', field='section', value=level) }}" style="display:inline; margin:0;">
+            <button type="submit" style="background:none; border:none; color:#ef4444; cursor:pointer; padding:0; font-weight:600; font-size:14px;">✕</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 
 <script>
+// Set date picker minimum to today
+document.addEventListener('DOMContentLoaded', function() {
+  const dateInput = document.getElementById('date_needed');
+  if (dateInput) {
+    const today = new Date().toISOString().split('T')[0];
+    dateInput.min = today;
+  }
+  
+  // Attach delete suggestion handlers
+  setupDeleteSuggestionHandlers();
+  
+  // Initialize custom dropdowns with configuration
+  const dropdownConfigs = [
+    { inputId: 'program-input', menuId: 'program-menu', deleteField: 'program' },
+    { inputId: 'subject-input', menuId: 'subject-menu', deleteField: 'course' },
+    { inputId: 'grade-level-input', menuId: 'grade-level-menu', deleteField: 'section' }
+  ];
+  
+  dropdownConfigs.forEach(config => {
+    initializeCustomDropdown(config.inputId, config.menuId);
+  });
+});
+
+// Initialize custom dropdown with reusable behavior
+function initializeCustomDropdown(inputId, menuId) {
+  const input = document.getElementById(inputId);
+  const menu = document.getElementById(menuId);
+  
+  if (!input || !menu) return;
+  
+  // Toggle dropdown on input click
+  input.addEventListener('click', () => {
+    menu.classList.toggle('active');
+  });
+  
+  // Select item from dropdown
+  const items = menu.querySelectorAll('.custom-dropdown-item');
+  items.forEach(item => {
+    item.addEventListener('click', (e) => {
+      if (!e.target.classList.contains('custom-dropdown-delete-btn')) {
+        const value = item.getAttribute('data-value');
+        input.value = value;
+        menu.classList.remove('active');
+      }
+    });
+  });
+  
+  // Close dropdown when clicking outside
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.custom-dropdown-wrapper')) {
+      menu.classList.remove('active');
+    }
+  });
+}
+
+// Delete suggestion inline (within dropdown)
+function deleteSuggestionInline(btn) {
+  const field = btn.getAttribute('data-field');
+  const value = btn.getAttribute('data-value');
+  
+  const confirmed = confirm(`Are you sure you want to delete "${value}" from ${field === 'program' ? 'Programs' : field === 'course' ? 'Subjects' : 'Grade Levels'}?\n\nThis will remove all records with this ${field}.`);
+  
+  if (!confirmed) return;
+  
+  fetch(`/delete-suggestion/${field}/${encodeURIComponent(value)}`, {
+    method: 'POST'
+  })
+  .then(response => {
+    if (response.ok) {
+      window.location.reload();
+    } else {
+      return response.json().then(data => {
+        alert(data.error || 'Error deleting suggestion.');
+      });
+    }
+  })
+  .catch(err => {
+    console.error('Error:', err);
+    alert('Error deleting suggestion.');
+  });
+}
+
+// Handle delete suggestion button clicks
+function setupDeleteSuggestionHandlers() {
+  const deleteForms = document.querySelectorAll('form[action*="delete-suggestion"]');
+  deleteForms.forEach(form => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      // Get the suggestion value from the button text or action URL
+      const actionUrl = form.action;
+      const urlParts = actionUrl.split('/');
+      const field = urlParts[urlParts.length - 2];
+      const value = decodeURIComponent(urlParts[urlParts.length - 1]);
+      
+      // Show confirmation dialog
+      const confirmed = confirm(`Are you sure you want to delete "${value}" from ${field === 'program' ? 'Programs' : field === 'course' ? 'Subjects' : 'Grade Levels'}?\n\nThis will remove all records with this ${field}.`);
+      
+      if (!confirmed) {
+        return;
+      }
+      
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST'
+        });
+        
+        if (response.ok) {
+          // Reload page to refresh datalists
+          window.location.reload();
+        } else {
+          const data = await response.json();
+          alert(data.error || 'Error deleting suggestion. Please try again.');
+        }
+      } catch (err) {
+        console.error('Error:', err);
+        alert('Error deleting suggestion.');
+      }
+    });
+  });
+}
+
 let equipmentCount = 1;
 let suggestions = {};
 
@@ -224,6 +483,76 @@ addEquipmentRow();
 
 // Validate all equipment selections on submit
 const form = document.querySelector('form');
+const submitButton = form.querySelector('.btn-primary');
+
+// Pass inventory stock from server to JavaScript
+const inventoryStock = JSON.parse('{{ inventory_stock | tojson }}');
+
+// Function to check stock availability for all equipment rows
+function checkStockAvailability() {
+  const equipmentRows = document.querySelectorAll('.equipment-row');
+  let hasInsufficientStock = false;
+  let warningMessages = [];
+
+  equipmentRows.forEach((row, idx) => {
+    const equipmentInput = row.querySelector('.equipment-input');
+    const qtyInput = row.querySelector('.qty-input');
+    const equipmentName = (equipmentInput.value || '').trim();
+    const requestedQty = parseInt(qtyInput.value) || 0;
+
+    if (equipmentName && inventoryStock.hasOwnProperty(equipmentName)) {
+      const availableStock = inventoryStock[equipmentName];
+      
+      if (requestedQty > availableStock) {
+        hasInsufficientStock = true;
+        warningMessages.push(`Row ${idx + 1}: "${equipmentName}" - Requested ${requestedQty}, but only ${availableStock} available.`);
+        row.style.borderColor = '#fca5a5';
+        row.style.backgroundColor = '#fee2e2';
+      } else {
+        row.style.borderColor = '#e5e7eb';
+        row.style.backgroundColor = '#f9fafb';
+      }
+    }
+  });
+
+  // Update warning message and disable/enable submit button
+  let warningContainer = document.getElementById('stock-warning');
+  if (hasInsufficientStock) {
+    if (!warningContainer) {
+      warningContainer = document.createElement('div');
+      warningContainer.id = 'stock-warning';
+      warningContainer.className = 'alert alert-danger';
+      form.insertBefore(warningContainer, form.firstChild);
+    }
+    warningContainer.innerHTML = `<div><strong>Insufficient Stock:</strong><br>${warningMessages.join('<br>')}</div>`;
+    warningContainer.style.display = 'block';
+    submitButton.disabled = true;
+    submitButton.style.opacity = '0.6';
+    submitButton.style.cursor = 'not-allowed';
+  } else {
+    if (warningContainer) {
+      warningContainer.style.display = 'none';
+    }
+    submitButton.disabled = false;
+    submitButton.style.opacity = '1';
+    submitButton.style.cursor = 'pointer';
+  }
+}
+
+// Check stock on equipment input change
+document.addEventListener('change', (e) => {
+  if (e.target.classList.contains('equipment-input') || e.target.classList.contains('qty-input')) {
+    checkStockAvailability();
+  }
+});
+
+// Check stock on input (real-time qty change)
+document.addEventListener('input', (e) => {
+  if (e.target.classList.contains('qty-input')) {
+    checkStockAvailability();
+  }
+});
+
 form.addEventListener('submit', (e) => {
   const equipmentInputs = document.querySelectorAll('.equipment-input');
   let allValid = true;
@@ -246,5 +575,6 @@ form.addEventListener('submit', (e) => {
   }
 });
 </script>
+
 {% endblock %}
 

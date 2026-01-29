@@ -8,7 +8,7 @@ if defined _OLD_CODEPAGE (
     "%SystemRoot%\System32\chcp.com" 65001 > nul
 )
 
-set VIRTUAL_ENV=C:\Users\vikto\OneDrive\Desktop\lid\lid-inventory\venv
+set VIRTUAL_ENV=C:\Users\Zohaib Rohilla\Documents\Zo Schoolworks\inventory_app\lid-inventory\venv
 
 if not defined PROMPT set PROMPT=$P$G
 

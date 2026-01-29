@@ -338,24 +338,19 @@ def main_menu():
             unique_notifications.append(n)
     notifications = unique_notifications
 
-    # Top Borrowed Equipment (last 6 months by qty)
-    top_borrowed = []
+    # All LabItem Inventory with low stock flag
+    lab_inventory = []
     try:
-        six_months_ago = datetime.utcnow() - timedelta(days=30*6)
-        eq_counter = Counter()
-        for f in ReleaseForm.query.filter_by(status='approved').all():
-            dt = _parse_date_soft(f.date_needed or "")
-            if not dt or dt < six_months_ago:
-                continue
-            try:
-                qty = int(f.qty)
-            except Exception:
-                qty = 0
-            eq_counter[f.equipment] += qty
-        top_borrowed = [{"name": n, "qty": qv} for n, qv in eq_counter.most_common(10)]
+        items = LabItem.query.all()
+        for item in items:
+            lab_inventory.append({
+                "name": item.name,
+                "stock": item.stock,
+                "low_stock": item.stock <= 3
+            })
     except Exception as e:
-        print(f"Error fetching top borrowed: {e}")
-        top_borrowed = []
+        print(f"Error fetching lab inventory: {e}")
+        lab_inventory = []
 
     # Monthly Trends (last 6 months)
     trends_data = {"labels": [], "values": []}
@@ -385,7 +380,7 @@ def main_menu():
         'main_menu.html',
         role=role,
         notifications=notifications,
-        top_borrowed=top_borrowed,
+        lab_inventory=lab_inventory,
         trends_data=trends_data
     )
 
@@ -399,7 +394,7 @@ def login():
         return redirect(url_for('main_menu'))
 
     if request.method == 'POST':
-        username = request.form['username'].strip()
+        username = request.form['username'].strip().lower()
         password = request.form['password']
         user = User.query.filter_by(username=username).first()
 
@@ -435,6 +430,14 @@ def register():
         if not email or not username or not password:
             flash("Email, Username, and Password are required.", "danger")
             return render_template('register.html')
+
+        # Validate username format (no spaces, no uppercase letters)
+        if ' ' in username or username != username.lower():
+            flash("Username must be lowercase with no spaces", "danger")
+            return render_template('register.html')
+
+        # Lowercase the username before database checks
+        username = username.lower()
 
         if User.query.filter_by(username=username).first():
             flash("Username already taken.", "danger")
@@ -577,19 +580,108 @@ def release_form():
     if request.method == 'POST':
         try:
             # Get basic details
-            program = request.form.get('program', '')
-            course = request.form.get('course', '')
-            title = request.form.get('title', '')
-            section = request.form.get('section', '')
-            description = request.form.get('description', '')
-            activity_no = request.form.get('activity_no', '')
-            schedule = request.form.get('schedule', '')
-            group_count = request.form.get('group_count', '')
-            date_needed = request.form.get('date_needed', '')
-            instructor = request.form.get('instructor', '')
-            instructor_signature = request.form.get('instructor_signature', '')
+            program = request.form.get('program', '').strip()
+            course = request.form.get('course', '').strip()
+            title = request.form.get('title', '').strip()
+            section = request.form.get('section', '').strip()
+            description = request.form.get('description', '').strip()
+            activity_no = request.form.get('activity_no', '').strip()
+            schedule = request.form.get('schedule', '').strip()
+            group_count = request.form.get('group_count', '').strip()
+            date_needed = request.form.get('date_needed', '').strip()
+            instructor = request.form.get('instructor', '').strip()
+            instructor_signature = request.form.get('instructor_signature', '').strip()
+            
+            # Validate required dropdown fields are not empty
+            if not program:
+                flash("Program is required.", "danger")
+                return render_template('release_form.html')
+            if not course:
+                flash("Subject/Course is required.", "danger")
+                return render_template('release_form.html')
+            if not instructor:
+                flash("Instructor name is required.", "danger")
+                return render_template('release_form.html')
+            
+            # Validate date_needed is not in the past
+            if date_needed:
+                try:
+                    date_obj = datetime.strptime(date_needed, '%Y-%m-%d').date()
+                    if date_obj < datetime.utcnow().date():
+                        flash("Date must be today or in the future.", "danger")
+                        return render_template('release_form.html')
+                except ValueError:
+                    flash("Invalid date format.", "danger")
+                    return render_template('release_form.html')
             
             # Process multiple equipment items
+            i = 1
+            created_count = 0
+            insufficient_stock_errors = []
+            
+            # First pass: validate all quantities against available stock
+            while f'equipment_{i}' in request.form:
+                equipment = request.form.get(f'equipment_{i}', '').strip()
+                qty = request.form.get(f'qty_{i}', '1')
+                
+                if equipment and qty:
+                    try:
+                        qty_int = int(qty)
+                    except ValueError:
+                        qty_int = 1
+                    
+                    # Check if LabItem exists and has sufficient stock
+                    lab_item = LabItem.query.filter_by(name=equipment).first()
+                    if not lab_item:
+                        insufficient_stock_errors.append(f"Equipment '{equipment}' not found in inventory.")
+                    elif qty_int > lab_item.stock:
+                        insufficient_stock_errors.append(
+                            f"Equipment '{equipment}': requested {qty_int}, but only {lab_item.stock} available."
+                        )
+                
+                i += 1
+            
+            # If any stock errors, flash them and return without saving
+            if insufficient_stock_errors:
+                for error in insufficient_stock_errors:
+                    flash(error, "danger")
+                # Get inventory stock and datalist lists for template
+                inventory_stock = {}
+                programs = []
+                subjects = []
+                grade_levels = []
+                try:
+                    items = LabItem.query.all()
+                    for item in items:
+                        inventory_stock[item.name] = item.stock
+                    
+                    program_records = db.session.query(ReleaseForm.program).filter(
+                        ReleaseForm.program != None,
+                        ReleaseForm.program != ''
+                    ).distinct().all()
+                    programs = sorted(list(set([p[0] for p in program_records if p[0]])))
+                    
+                    course_records = db.session.query(ReleaseForm.course).filter(
+                        ReleaseForm.course != None,
+                        ReleaseForm.course != ''
+                    ).distinct().all()
+                    subjects = sorted(list(set([c[0] for c in course_records if c[0]])))
+                    
+                    section_records = db.session.query(ReleaseForm.section).filter(
+                        ReleaseForm.section != None,
+                        ReleaseForm.section != ''
+                    ).distinct().all()
+                    grade_levels = sorted(list(set([s[0] for s in section_records if s[0]])))
+                except Exception as e:
+                    print(f"Error fetching inventory stock and datalist lists: {e}")
+                
+                return render_template('release_form.html', 
+                                     inventory_stock=inventory_stock,
+                                     programs=programs,
+                                     subjects=subjects,
+                                     grade_levels=grade_levels)
+            
+            # Second pass: create forms if all validations passed
             i = 1
             created_count = 0
             while f'equipment_{i}' in request.form:
@@ -646,7 +738,52 @@ def release_form():
             flash('Error submitting form. Please try again.', 'error')
             return redirect(url_for('release_form'))
     
-    return render_template('release_form.html')
+    # Query all LabItem to build inventory stock dict
+    inventory_stock = {}
+    try:
+        items = LabItem.query.all()
+        for item in items:
+            inventory_stock[item.name] = item.stock
+    except Exception as e:
+        print(f"Error fetching inventory stock: {e}")
+        inventory_stock = {}
+    
+    # Query unique programs, courses, and sections from ReleaseForm records
+    programs = []
+    subjects = []
+    grade_levels = []
+    try:
+        # Get unique programs (non-null, non-empty)
+        program_records = db.session.query(ReleaseForm.program).filter(
+            ReleaseForm.program != None,
+            ReleaseForm.program != ''
+        ).distinct().all()
+        programs = sorted(list(set([p[0] for p in program_records if p[0]])))
+        
+        # Get unique courses (non-null, non-empty)
+        course_records = db.session.query(ReleaseForm.course).filter(
+            ReleaseForm.course != None,
+            ReleaseForm.course != ''
+        ).distinct().all()
+        subjects = sorted(list(set([c[0] for c in course_records if c[0]])))
+        
+        # Get unique sections (non-null, non-empty)
+        section_records = db.session.query(ReleaseForm.section).filter(
+            ReleaseForm.section != None,
+            ReleaseForm.section != ''
+        ).distinct().all()
+        grade_levels = sorted(list(set([s[0] for s in section_records if s[0]])))
+    except Exception as e:
+        print(f"Error fetching unique form values: {e}")
+        programs = []
+        subjects = []
+        grade_levels = []
+    
+    return render_template('release_form.html', 
+                         inventory_stock=inventory_stock,
+                         programs=programs,
+                         subjects=subjects,
+                         grade_levels=grade_levels)
 
 # -------------------------
 # Inventory (LabItem) -> staff/admin
@@ -1498,19 +1635,19 @@ def predictive_data():
         if key in ch_per_month:
             ch_per_month[key] += 1
 
-    # Top borrowed equipment (last 6 months by qty)
-    six_months_ago = datetime.utcnow() - timedelta(days=30*6)
-    eq_counter = Counter()
-    for f in ReleaseForm.query.filter_by(status='approved').all():
-        dt = _parse_date_soft(f.date_needed or "")
-        if not dt or dt < six_months_ago:
-            continue
-        try:
-            qty = int(f.qty)
-        except Exception:
-            qty = 0
-        eq_counter[f.equipment] += qty
-    top_borrowed = [{"name": n, "qty": qv} for n, qv in eq_counter.most_common(10)]
+    # All LabItem Inventory with low stock flag
+    lab_inventory = []
+    try:
+        items = LabItem.query.all()
+        for item in items:
+            lab_inventory.append({
+                "name": item.name,
+                "stock": item.stock,
+                "low_stock": item.stock <= 3
+            })
+    except Exception as e:
+        print(f"Error fetching lab inventory: {e}")
+        lab_inventory = []
 
     return jsonify({
         "cards": {
@@ -1528,7 +1665,7 @@ def predictive_data():
             "equipment": [eq_per_month[k] for k in month_keys],
             "chemicals": [ch_per_month[k] for k in month_keys]
         },
-        "top_borrowed_equipment": top_borrowed
+        "lab_inventory": lab_inventory
     })
 
 # Export Predictive CSV
@@ -1669,6 +1806,74 @@ def equipment_schedule():
 
     return render_template('schedule.html', grouped=grouped)
 
+
+# Calendar events API for FullCalendar
+@app.route('/calendar-events', methods=['GET'])
+@login_required
+def calendar_events():
+    """Return ReleaseForm entries (approved or pending) as FullCalendar event objects.
+
+    Each event will include: id, title, start, end (when available).
+    """
+    forms = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending'])).all()
+    events = []
+
+    def _to_iso(s: str):
+        if not s:
+            return None
+        s = s.strip()
+        # try ISO first
+        try:
+            dt = datetime.fromisoformat(s)
+            return dt.isoformat()
+        except Exception:
+            pass
+
+        # try the project's soft parser (date-only formats)
+        dt = _parse_date_soft(s)
+        if dt:
+            return dt.isoformat()
+
+        # try common date-time formats
+        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M", "%d/%m/%Y %H:%M"):
+            try:
+                dt = datetime.strptime(s, fmt)
+                return dt.isoformat()
+            except Exception:
+                continue
+
+        return None
+
+    for f in forms:
+        # Title: prefer program + course; fall back to title or activity_no
+        parts = []
+        if f.program:
+            parts.append(f.program)
+        subj = f.course or f.title or f.activity_no
+        if subj:
+            parts.append(subj)
+        title = " - ".join(parts) if parts else f"Release {f.id}"
+
+        start = _to_iso(f.release_date or f.date_needed)
+        end = _to_iso(f.return_date)
+
+        ev = {"id": f.id, "title": title}
+        if start:
+            ev["start"] = start
+        if end:
+            ev["end"] = end
+
+        events.append(ev)
+
+    return jsonify(events)
+
+
+@app.route('/calendar')
+@login_required
+def calendar_view():
+    """Render the FullCalendar page. Protected by login."""
+    return render_template('calendar.html')
+
 # -------------------------
 # User Management -> admin
 # -------------------------
@@ -1716,6 +1921,79 @@ def update_role():
     db.session.commit()
     flash(f"Updated role for '{user.username}' to {new_role.title()}.", "success")
     return redirect(url_for('user_management'))
+
+@app.route('/migrate-usernames', methods=['POST'])
+@login_required
+@role_required(['admin'])
+def migrate_usernames():
+    """
+    Migrate all existing usernames to lowercase and remove spaces.
+    """
+    try:
+        users = User.query.all()
+        updated_count = 0
+        
+        for user in users:
+            # Create normalized username: lowercase and no spaces
+            normalized_username = user.username.lower().replace(' ', '')
+            
+            # Only update if it changed
+            if normalized_username != user.username:
+                user.username = normalized_username
+                updated_count += 1
+        
+        db.session.commit()
+        print(f"Migrated {updated_count} usernames to lowercase with no spaces")
+        flash(f"Successfully migrated {updated_count} usernames to lowercase with no spaces.", "success")
+    except Exception as e:
+        print(f"Error during username migration: {e}")
+        flash(f"Error during migration: {e}", "danger")
+    
+    return redirect(url_for('user_management'))
+
+@app.route('/delete-suggestion/<field>/<value>', methods=['POST'])
+@login_required
+def delete_suggestion(field, value):
+    """
+    Delete a specific program/subject/grade_year_level value from ReleaseForm table.
+    Removes all records where the specified field matches the value exactly.
+    Requires login (accepts any authenticated user).
+    """
+    try:
+        field = field.strip().lower()
+        value = value.strip()
+        
+        # Validate field name
+        if field not in ['program', 'course', 'section']:
+            return jsonify({"error": "Invalid field specified"}), 400
+        
+        if not value:
+            return jsonify({"error": "Value to delete cannot be empty"}), 400
+        
+        # Map field names to ReleaseForm attributes
+        field_map = {
+            'program': ReleaseForm.program,
+            'course': ReleaseForm.course,
+            'section': ReleaseForm.section
+        }
+        
+        # Delete records matching the field and value
+        deleted_count = db.session.query(ReleaseForm).filter(
+            field_map[field] == value
+        ).delete()
+        
+        db.session.commit()
+        print(f"Deleted {deleted_count} ReleaseForm records where {field}='{value}'")
+        
+        return jsonify({
+            "success": True,
+            "message": f"Successfully deleted {deleted_count} suggestion(s) for '{value}'.",
+            "deleted_count": deleted_count
+        }), 200
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error deleting suggestion: {e}")
+        return jsonify({"error": f"Error deleting suggestion: {str(e)}"}), 500
 
 # -------------------------
 # Borrowed equipment list -> staff/admin
