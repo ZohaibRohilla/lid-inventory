@@ -409,6 +409,8 @@ def login():
 
             session['user_id'] = user.id
             session['role'] = _normalize_legacy(getattr(user, 'role', None))
+            session['username'] = user.username
+            
             return redirect(url_for('main_menu'))
 
         return render_template('login.html', error='Invalid username or password')
