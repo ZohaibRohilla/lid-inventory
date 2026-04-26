@@ -3,49 +3,37 @@
 
 {% block content %}
 <style>
-  /* === Three-frame layout (Left: Request | Middle: Chemical | Right: LID Staff) === */
   .chem h2{ margin:6px 0 14px; }
-
-  .form-split{
-    display:grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap:18px;
-  }
-
+  .form-split{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
   .panel{
     background:#fff; border:1px solid #e5e7eb; border-radius:12px;
     padding:16px; box-shadow:0 8px 22px rgba(0,0,0,.06);
   }
-  .panel-title{
-    font-weight:700; font-size:16px; margin:2px 0 12px;
-  }
-
-  .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
-  .grid.one{ grid-template-columns: 1fr; }
-
-  .field label{
-    display:block; font-size:14px; margin:8px 0 6px; color:#374151;
-  }
-  .input, .select, .textarea{
+  .panel-title{ font-weight:700; font-size:16px; margin:2px 0 12px; }
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .grid.one{ grid-template-columns:1fr; }
+  .field label{ display:block; font-size:14px; margin:8px 0 6px; color:#374151; }
+  .input, .select{
     width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:15px;
     outline:none; transition:border-color .15s, box-shadow .15s; background:#fff;
   }
-  .textarea{ min-height:90px; resize:vertical; }
-  .input:focus, .select:focus, .textarea:focus{
-    border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15);
+  .input:focus, .select:focus{ border-color:#1677ff; box-shadow:0 0 0 3px rgba(22,119,255,.15); }
+  .chemical-row{
+    display:grid; grid-template-columns:1.4fr 1fr 1fr 1fr .8fr auto; gap:12px; align-items:flex-end;
+    padding:12px; background:#f9fafb; border-radius:8px; border:1px solid #e5e7eb; margin-bottom:12px;
   }
-
   .actions{ margin-top:16px; display:flex; gap:8px; }
-  .btn{
+  .btn, .btn-add, .btn-remove{
     display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
     text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
   }
   .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
-  .btn-primary:active{ transform:translateY(1px); }
   .btn-secondary{ background:#fff; color:#111827; }
-
-  @media (max-width: 1280px){
-    .form-split{ grid-template-columns: 1fr; }
+  .btn-add{ background:#10b981; color:#fff; border-color:transparent; }
+  .btn-remove{ background:#ef4444; color:#fff; border:none; padding:8px 10px; font-size:12px; }
+  @media (max-width:1280px){
+    .form-split{ grid-template-columns:1fr; }
+    .chemical-row{ grid-template-columns:1fr 1fr; }
   }
 </style>
 
@@ -54,8 +42,6 @@
 
   <form method="POST" action="{{ url_for('chemical_release_form') }}">
     <div class="form-split">
-
-      <!-- =================== LEFT: Request Details =================== -->
       <div class="panel">
         <div class="panel-title">Request Details</div>
 
@@ -88,17 +74,10 @@
           </div>
         </div>
 
-        <div class="grid one">
-          <div class="field">
-            <label>Activity Number</label>
-            <input class="input" name="activity_no" placeholder="e.g., 3">
-          </div>
-        </div>
-
         <div class="grid">
           <div class="field">
-            <label>Schedule Day/Time</label>
-            <input class="input" name="schedule" placeholder="Day / Time">
+            <label>Activity Number</label>
+            <input class="input" name="activity_no" type="number" min="1" max="100" step="1" placeholder="e.g., 3">
           </div>
           <div class="field">
             <label>No. of Groups</label>
@@ -106,10 +85,21 @@
           </div>
         </div>
 
+        <div class="grid">
+          <div class="field">
+            <label>Time Needed From</label>
+            <input class="input" name="time_start" type="time" required>
+          </div>
+          <div class="field">
+            <label>Time Needed To</label>
+            <input class="input" name="time_end" type="time" required>
+          </div>
+        </div>
+
         <div class="grid one">
           <div class="field">
             <label>Date Needed</label>
-            <input class="input" type="date" name="date_needed" required>
+            <input class="input" type="date" name="date_needed" required id="date_needed">
           </div>
         </div>
 
@@ -125,88 +115,10 @@
         </div>
       </div>
 
-      <!-- =================== MIDDLE: Chemical Details =================== -->
       <div class="panel">
         <div class="panel-title">Chemical Details</div>
-
-        <div class="grid">
-          <div class="field">
-            <label>Chemical/Solution Name</label>
-            <input class="input" name="chemical_name" required placeholder="e.g., Sodium Chloride">
-          </div>
-          <div class="field">
-            <label>Chemical Formula</label>
-            <input class="input" name="formula" placeholder="e.g., NaCl">
-          </div>
-        </div>
-
-        <div class="grid">
-          <div class="field">
-            <label>Solution (Concentration)</label>
-            <input class="input" name="concentration" placeholder="e.g., 0.9%">
-          </div>
-          <div class="field">
-            <label>Concentrated?</label>
-            <select class="select" name="is_concentrated" required>
-              <option value="" disabled selected>Choose...</option>
-              <option value="Yes">Yes</option>
-              <option value="No">No</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid one">
-          <div class="field">
-            <label>Volume/Weight Needed</label>
-            <input class="input" type="number" name="volume_needed" min="1" required placeholder="Amount">
-          </div>
-          <div class="field">
-            <label>Working Instructions</label>
-            <textarea class="textarea" name="instructions" placeholder="Any preparation/handling instructions"></textarea>
-          </div>
-          <div class="field">
-            <label>Remarks (LID)</label>
-            <textarea class="textarea" name="remarks" placeholder="Internal notes"></textarea>
-          </div>
-        </div>
-      </div>
-
-      <!-- =================== RIGHT: LID Staff =================== -->
-      <div class="panel">
-        <div class="panel-title">To be Accomplished by LID Staff</div>
-
-        <div class="grid one">
-          <div class="field">
-            <label>Received By</label>
-            <input class="input" name="received_by" placeholder="Staff Name">
-          </div>
-          <div class="field">
-            <label>Received Date</label>
-            <input class="input" type="date" name="received_date">
-          </div>
-        </div>
-
-        <div class="grid one">
-          <div class="field">
-            <label>Returned To</label>
-            <input class="input" name="returned_to" placeholder="Staff Name">
-          </div>
-          <div class="field">
-            <label>Returned Date</label>
-            <input class="input" type="date" name="returned_date">
-          </div>
-        </div>
-
-        <div class="grid one">
-          <div class="field">
-            <label>Released To</label>
-            <input class="input" name="released_to" placeholder="Instructor / Student">
-          </div>
-          <div class="field">
-            <label>Release Date</label>
-            <input class="input" type="date" name="released_date">
-          </div>
-        </div>
+        <div id="chemical-container"></div>
+        <button type="button" class="btn-add" onclick="addChemicalRow()">+ Add Chemical</button>
       </div>
     </div>
 
@@ -216,4 +128,68 @@
     </div>
   </form>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const dateInput = document.getElementById('date_needed');
+  if (dateInput) {
+    const toDateInputValue = (d) => {
+      const offset = d.getTimezoneOffset();
+      const localDate = new Date(d.getTime() - (offset * 60 * 1000));
+      return localDate.toISOString().split('T')[0];
+    };
+    const today = new Date();
+    const maxDate = new Date(today);
+    maxDate.setMonth(maxDate.getMonth() + 4);
+    dateInput.min = toDateInputValue(today);
+    dateInput.max = toDateInputValue(maxDate);
+  }
+  addChemicalRow();
+});
+
+let chemicalCount = 1;
+function addChemicalRow() {
+  const container = document.getElementById('chemical-container');
+  const rowId = `chemical-row-${chemicalCount}`;
+  const row = document.createElement('div');
+  row.className = 'chemical-row';
+  row.id = rowId;
+  row.innerHTML = `
+    <div class="field">
+      <label>Chemical/Solution Name</label>
+      <input class="input" name="chemical_name_${chemicalCount}" required placeholder="e.g., Sodium Chloride">
+    </div>
+    <div class="field">
+      <label>Formula</label>
+      <input class="input" name="formula_${chemicalCount}" placeholder="e.g., NaCl">
+    </div>
+    <div class="field">
+      <label>Concentration</label>
+      <input class="input" name="concentration_${chemicalCount}" placeholder="e.g., 0.9%">
+    </div>
+    <div class="field">
+      <label>Concentrated?</label>
+      <select class="select" name="is_concentrated_${chemicalCount}" required>
+        <option value="" disabled selected>Choose...</option>
+        <option value="Yes">Yes</option>
+        <option value="No">No</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Volume/Weight Needed</label>
+      <input class="input" type="number" name="volume_needed_${chemicalCount}" min="1" required placeholder="Amount">
+    </div>
+    <button type="button" class="btn-remove" onclick="removeChemicalRow('${rowId}')">Remove</button>
+  `;
+  container.appendChild(row);
+  chemicalCount++;
+}
+
+function removeChemicalRow(rowId) {
+  const row = document.getElementById(rowId);
+  if (row && document.querySelectorAll('.chemical-row').length > 1) {
+    row.remove();
+  }
+}
+</script>
 {% endblock %}

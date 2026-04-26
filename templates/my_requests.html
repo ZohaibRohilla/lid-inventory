@@ -99,33 +99,37 @@
       <table>
         <thead>
           <tr>
-            <th style="width:110px;">Reference</th>
+            <th style="width:150px;">Request Reference</th>
             <th>Equipment</th>
-            <th style="width:80px;">Qty</th>
             <th style="width:180px;">Date Needed</th>
+            <th style="width:120px;">Time Needed</th>
             <th style="width:120px;">Status</th>
             <th style="width:120px;">Receipt</th>
           </tr>
         </thead>
         <tbody id="equipmentBody">
         {% if equipment_reqs %}
-          {% for f in equipment_reqs %}
+          {% for req in equipment_reqs %}
           <tr class="equipment-row"
-              data-ref="{{ (f.ref_code or ('ERF-' ~ f.id))|lower }}"
-              data-equipment="{{ f.equipment|lower }}"
-              data-dateneeded="{{ f.date_needed or '' }}">
-            <td>{{ f.ref_code or ('ERF-' ~ f.id) }}</td>
-            <td>{{ f.equipment }}</td>
-            <td>{{ f.qty }}</td>
+              data-ref="{{ req['request_ref']|lower }}"
+              data-equipment="{{ req['items']|map(attribute='equipment')|join(' ')|lower }}"
+              data-dateneeded="{{ req['date_needed'] or '' }}">
+            <td>{{ req['request_ref'] }}</td>
             <td>
-              {{ f.date_needed }}
+              {% for item in req['items'] %}
+                <div>{{ item.equipment }} <span class="muted">x{{ item.qty }}</span></div>
+              {% endfor %}
+            </td>
+            <td>
+              {{ req['date_needed'] }}
               <span class="when-badge"></span>
             </td>
+            <td>{{ req['time_needed'] or '—' }}</td>
             <td>
-              <span class="badge {{ f.status }}">{{ f.status|title }}</span>
+              <span class="badge {{ req['status'] }}">{{ req['status']|title }}</span>
             </td>
             <td>
-              <a class="link" href="{{ url_for('receipt_equipment', form_id=f.id) }}">View / Print</a>
+              <a class="link" href="{{ url_for('receipt_equipment', form_id=req['representative'].id) }}">View / Print</a>
             </td>
           </tr>
           {% endfor %}
@@ -143,32 +147,36 @@
       <table>
         <thead>
           <tr>
-            <th style="width:110px;">Reference</th>
-            <th>Chemical</th>
-            <th style="width:120px;">Volume/Weight</th>
+            <th style="width:150px;">Request Reference</th>
+            <th>Chemicals</th>
             <th style="width:180px;">Date Needed</th>
+            <th style="width:120px;">Time Needed</th>
             <th style="width:120px;">Status</th>
             <th style="width:120px;">Receipt</th>
           </tr>
         </thead>
         <tbody id="chemicalBody">
-          {% for f in chemical_reqs %}
+          {% for req in chemical_reqs %}
           <tr class="chemical-row"
-              data-ref="{{ (f.ref_code or ('CRF-' ~ f.id))|lower }}"
-              data-chemical="{{ f.chemical_name|lower }}"
-              data-dateneeded="{{ f.date_needed or '' }}">
-            <td>{{ f.ref_code or ('CRF-' ~ f.id) }}</td>
-            <td>{{ f.chemical_name }}</td>
-            <td>{{ f.volume_needed }}</td>
+              data-ref="{{ req['request_ref']|lower }}"
+              data-chemical="{{ req['items']|map(attribute='chemical_name')|join(' ')|lower }}"
+              data-dateneeded="{{ req['date_needed'] or '' }}">
+            <td>{{ req['request_ref'] }}</td>
             <td>
-              {{ f.date_needed }}
+              {% for item in req['items'] %}
+                <div>{{ item.chemical_name }} <span class="muted">x{{ item.volume_needed }}</span></div>
+              {% endfor %}
+            </td>
+            <td>
+              {{ req['date_needed'] }}
               <span class="when-badge"></span>
             </td>
+            <td>{{ req['time_needed'] or '—' }}</td>
             <td>
-              <span class="badge {{ f.status }}">{{ f.status|title }}</span>
+              <span class="badge {{ req['status'] }}">{{ req['status']|title }}</span>
             </td>
             <td>
-              <a class="link" href="{{ url_for('receipt_chemical', form_id=f.id) }}">View / Print</a>
+              <a class="link" href="{{ url_for('receipt_chemical', form_id=req['representative'].id) }}">View / Print</a>
             </td>
           </tr>
           {% else %}
@@ -192,7 +200,7 @@
     equipmentRows.forEach(row => {
       const ref = row.dataset.ref;
       const equipment = row.dataset.equipment;
-      const dateNeeded = row.children[3].textContent.trim();
+      const dateNeeded = row.dataset.dateneeded || row.children[2].textContent.trim();
 
       const matchesSearch = ref.includes(searchTerm) || equipment.includes(searchTerm);
       const matchesDate = filterDateByMonthYear(dateNeeded, filterMonth, filterYear);
@@ -212,7 +220,7 @@
     chemicalRows.forEach(row => {
       const ref = row.dataset.ref;
       const chemical = row.dataset.chemical;
-      const dateNeeded = row.children[3].textContent.trim();
+      const dateNeeded = row.dataset.dateneeded || row.children[2].textContent.trim();
 
       const matchesSearch = ref.includes(searchTerm) || chemical.includes(searchTerm);
       const matchesDate = filterDateByMonthYear(dateNeeded, filterMonth, filterYear);

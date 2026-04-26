@@ -7,8 +7,9 @@
   .table-wrap{
     background:#fff; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
     box-shadow:0 8px 22px rgba(0,0,0,.06);
+    overflow-x:auto;
   }
-  table{ width:100%; border-collapse:collapse; }
+  table{ width:100%; min-width:860px; border-collapse:collapse; }
   thead th{
     text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
   }
@@ -40,6 +41,9 @@
       <thead>
         <tr>
           <th style="width:90px;">ID</th>
+          <th>First Name</th>
+          <th>Middle Name</th>
+          <th>Surname</th>
           <th>Username</th>
           <th style="width:220px;">Role</th>
           <th style="width:140px;">Action</th>
@@ -50,6 +54,9 @@
         {% for user in users %}
         <tr>
           <td>{{ user.id }}</td>
+          <td>{{ user.first_name or '—' }}</td>
+          <td>{{ user.middle_name or '—' }}</td>
+          <td>{{ user.surname or '—' }}</td>
           <td>{{ user.username }}</td>
 
           <td>
@@ -79,7 +86,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="4" class="muted">No users found.</td>
+          <td colspan="7" class="muted">No users found.</td>
         </tr>
         {% endfor %}
       </tbody>

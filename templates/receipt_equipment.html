@@ -32,6 +32,9 @@
   .row{ display:flex; gap:10px; }
   .label{ width:180px; color:#6b7280; }
   .val{ font-weight:600; }
+  table{ width:100%; border-collapse:collapse; margin-top:6px; }
+  th, td{ text-align:left; padding:8px 10px; border-top:1px solid #f1f5f9; }
+  thead th{ background:#f9fafb; color:#374151; font-size:13px; }
 
   .badge{
     display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;
@@ -80,7 +83,7 @@
       </div>
     </div>
     <div class="meta">
-      <div><strong>Reference:</strong> {{ form.ref_code or ('ERF-' ~ form.id) }}</div>
+      <div><strong>Request Reference:</strong> {{ request_ref }}</div>
       <div><strong>Status:</strong> <span class="badge {{ form.status }}">{{ form.status|title }}</span></div>
       <div><strong>Submitted:</strong> {{ form.submitted_at or '—' }}</div>
       {% if form.decided_at %}
@@ -105,7 +108,7 @@
     <div class="row"><div class="label">Section/Block</div><div class="val">{{ form.section }}</div></div>
 
     <div class="row"><div class="label">Activity No.</div><div class="val">{{ form.activity_no }}</div></div>
-    <div class="row"><div class="label">Schedule</div><div class="val">{{ form.schedule }}</div></div>
+    <div class="row"><div class="label">Time Needed</div><div class="val">{{ form.schedule }}</div></div>
 
     <div class="row"><div class="label">Groups</div><div class="val">{{ form.group_count }}</div></div>
     <div class="row"><div class="label">Date Needed</div><div class="val">{{ form.date_needed }}</div></div>
@@ -118,15 +121,32 @@
   </div>
 
   <div class="section">Equipment Requested</div>
-  <div class="grid">
-    <div class="row"><div class="label">Equipment</div><div class="val">{{ form.equipment }}</div></div>
-    <div class="row"><div class="label">Quantity</div><div class="val">{{ form.qty }}</div></div>
-    <div class="row"><div class="label">Specifications</div><div class="val">{{ form.specs }}</div></div>
-  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Equipment / Materials</th>
+        <th style="width:90px;">Quantity</th>
+        <th>Specifications</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ item.equipment }}</td>
+        <td>{{ item.qty }}</td>
+        <td>{{ item.specs or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 
   <div class="actions no-print">
     <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
-    <a class="btn" href="{{ url_for('my_requests') }}">Back to My Requests</a>
+    {% if session.get('role') == 'faculty' %}
+      <a class="btn" href="{{ url_for('my_requests') }}">Back to My Requests</a>
+    {% else %}
+      <button class="btn" type="button" onclick="window.history.back()">Back</button>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

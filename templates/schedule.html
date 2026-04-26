@@ -29,9 +29,19 @@
     padding:8px 10px; border-top:1px solid #f1f5f9; font-size:13px;
   }
   .muted{ color:#6b7280; }
-  .badge{
-    display:inline-block; padding:3px 8px; border-radius:999px;
-    border:1px solid #e5e7eb; font-size:11px;
+  .focus-row{
+    background:#fff7d6;
+    outline:2px solid #f6c223;
+    outline-offset:-2px;
+  }
+  .hint{
+    margin-bottom:12px;
+    padding:10px 12px;
+    border-radius:10px;
+    background:#fff7d6;
+    color:#7c5a00;
+    border:1px solid #f6c223;
+    font-size:14px;
   }
 </style>
 
@@ -39,36 +49,37 @@
   <h2>Equipment Schedule</h2>
 
   <div class="panel">
+    {% if request_target %}
+      <div class="hint">Showing all scheduled requests. Highlighted request: {{ request_target }}</div>
+    {% endif %}
     {% if grouped %}
-      {% for date_str, forms in grouped.items() %}
+      {% for date_str, requests in grouped.items() %}
       <div class="day-block">
-        <div class="day-header">
-          {{ date_str }}
-        </div>
+        <div class="day-header">{{ date_str }}</div>
         <table>
           <thead>
             <tr>
-              <th style="width:110px;">Reference</th>
-              <th>Equipment</th>
-              <th style="width:80px;">Qty</th>
-              <th>Instructor</th>
+              <th style="width:170px;">Request Reference</th>
+              <th style="width:130px;">Date Needed</th>
+              <th style="width:120px;">Time Needed</th>
               <th style="width:140px;">Submitted At</th>
+              <th style="width:100px;">View</th>
             </tr>
           </thead>
           <tbody>
-            {% for f in forms %}
-            <tr>
-              <td class="muted">{{ f.ref_code or ('ERF-' ~ f.id) }}</td>
-              <td>{{ f.equipment }}</td>
-              <td>{{ f.qty }}</td>
-              <td>{{ f.instructor or '—' }}</td>
+            {% for req in requests %}
+            <tr id="req-{{ req['request_ref'] }}" class="{% if request_target and req['request_ref'] == request_target %}focus-row{% endif %}">
+              <td class="muted">{{ req['request_ref'] }}</td>
+              <td>{{ req['date_needed'] or '—' }}</td>
+              <td>{{ req['time_needed'] or '—' }}</td>
               <td class="muted">
-                {% if f.submitted_at %}
-                  {{ f.submitted_at.strftime('%Y-%m-%d %H:%M') }}
+                {% if req['submitted_at'] %}
+                  {{ req['submitted_at'].strftime('%Y-%m-%d %H:%M') }}
                 {% else %}
                   —
                 {% endif %}
               </td>
+              <td><a href="{{ url_for('receipt_equipment', form_id=req['representative'].id) }}">View</a></td>
             </tr>
             {% endfor %}
           </tbody>

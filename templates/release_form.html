@@ -166,18 +166,24 @@
           </div>
           <div class="field">
             <label>Activity No.</label>
-            <input class="input" name="activity_no" placeholder="e.g., 3">
+            <input class="input" name="activity_no" type="number" min="1" max="100" step="1" placeholder="e.g., 3">
           </div>
         </div>
         <div class="grid three">
           <div class="field">
-            <label>Schedule/Time</label>
-            <input class="input" name="schedule" placeholder="Day / Time">
+            <label>Time Needed From</label>
+            <input class="input" name="time_start" type="time" required>
+          </div>
+          <div class="field">
+            <label>Time Needed To</label>
+            <input class="input" name="time_end" type="time" required>
           </div>
           <div class="field">
             <label>No. of Groups</label>
             <input class="input" name="group_count" type="number" min="1" placeholder="e.g., 5">
           </div>
+        </div>
+        <div class="grid one">
           <div class="field">
             <label>Date Needed</label>
             <input class="input" name="date_needed" type="date" required id="date_needed">
@@ -269,12 +275,20 @@
 </div>
 
 <script>
-// Set date picker minimum to today
+// Limit Date Needed to today through four months from today.
 document.addEventListener('DOMContentLoaded', function() {
   const dateInput = document.getElementById('date_needed');
   if (dateInput) {
-    const today = new Date().toISOString().split('T')[0];
-    dateInput.min = today;
+    const toDateInputValue = (d) => {
+      const offset = d.getTimezoneOffset();
+      const localDate = new Date(d.getTime() - (offset * 60 * 1000));
+      return localDate.toISOString().split('T')[0];
+    };
+    const today = new Date();
+    const maxDate = new Date(today);
+    maxDate.setMonth(maxDate.getMonth() + 4);
+    dateInput.min = toDateInputValue(today);
+    dateInput.max = toDateInputValue(maxDate);
   }
   
   // Attach delete suggestion handlers

@@ -25,12 +25,14 @@
   .sub{ color:#6b7280; }
   .meta{ text-align:right; font-size:14px; }
   .meta div{ margin:2px 0; }
-
   .section{ margin:14px 0 8px; font-weight:700; }
   .grid{ display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
   .row{ display:flex; gap:10px; }
   .label{ width:210px; color:#6b7280; }
   .val{ font-weight:600; }
+  table{ width:100%; border-collapse:collapse; margin-top:6px; }
+  th, td{ text-align:left; padding:8px 10px; border-top:1px solid #f1f5f9; }
+  thead th{ background:#f9fafb; color:#374151; font-size:13px; }
 
   .badge{
     display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700;
@@ -39,7 +41,6 @@
   .approved{ background:#ecfdf5; color:#166534; border:1px solid #bbf7d0; }
   .declined{ background:#fce8e8; color:#8b1d1d; border:1px solid #f7caca; }
 
-  /* Decline reason panel */
   .decision-panel{
     margin-top:12px;
     border:1px solid #f7caca;
@@ -48,9 +49,7 @@
     border-radius:12px;
     padding:12px 14px;
   }
-  .decision-panel .title{
-    font-weight:700; margin-bottom:6px;
-  }
+  .decision-panel .title{ font-weight:700; margin-bottom:6px; }
   .decision-panel .note{
     white-space:pre-wrap;
     background:#fff;
@@ -73,12 +72,12 @@
     <div class="brand">
       <img src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi Seal">
       <div>
-        <strong>University of Santo Tomas – Legazpi</strong><br>
+        <strong>University of Santo Tomas - Legazpi</strong><br>
         <span class="sub">Laboratory and Instrumentation Department</span>
       </div>
     </div>
     <div class="meta">
-      <div><strong>Reference:</strong> {{ form.ref_code or ('CRF-' ~ form.id) }}</div>
+      <div><strong>Request Reference:</strong> {{ request_ref }}</div>
       <div><strong>Status:</strong> <span class="badge {{ form.status }}">{{ form.status|title }}</span></div>
       <div><strong>Submitted:</strong> {{ form.submitted_at or '—' }}</div>
       {% if form.decided_at %}
@@ -98,16 +97,12 @@
   <div class="grid">
     <div class="row"><div class="label">Program</div><div class="val">{{ form.program }}</div></div>
     <div class="row"><div class="label">Subject/Course Code</div><div class="val">{{ form.course_code }}</div></div>
-
     <div class="row"><div class="label">Title</div><div class="val">{{ form.title }}</div></div>
     <div class="row"><div class="label">Section/Block</div><div class="val">{{ form.section }}</div></div>
-
     <div class="row"><div class="label">Course Description</div><div class="val">{{ form.course_description }}</div></div>
     <div class="row"><div class="label">Activity No.</div><div class="val">{{ form.activity_no }}</div></div>
-
-    <div class="row"><div class="label">Schedule</div><div class="val">{{ form.schedule }}</div></div>
+    <div class="row"><div class="label">Time Needed</div><div class="val">{{ form.schedule }}</div></div>
     <div class="row"><div class="label">Groups</div><div class="val">{{ form.group_count }}</div></div>
-
     <div class="row"><div class="label">Date Needed</div><div class="val">{{ form.date_needed }}</div></div>
   </div>
 
@@ -118,33 +113,28 @@
   </div>
 
   <div class="section">Chemical Details</div>
-  <div class="grid">
-    <div class="row"><div class="label">Chemical/Solution Name</div><div class="val">{{ form.chemical_name }}</div></div>
-    <div class="row"><div class="label">Formula</div><div class="val">{{ form.formula }}</div></div>
-
-    <div class="row"><div class="label">Concentration</div><div class="val">{{ form.concentration }}</div></div>
-    <div class="row"><div class="label">Is Concentrated?</div><div class="val">{{ form.is_concentrated }}</div></div>
-
-    <div class="row"><div class="label">Volume/Weight Needed</div><div class="val">{{ form.volume_needed }}</div></div>
-  </div>
-
-  <div class="section">Working Instructions / Remarks</div>
-  <div class="grid" style="grid-template-columns:1fr;">
-    <div class="row"><div class="label">Instructions</div><div class="val">{{ form.instructions or '—' }}</div></div>
-    <div class="row"><div class="label">Remarks (LID)</div><div class="val">{{ form.remarks or '—' }}</div></div>
-  </div>
-
-  <div class="section">LID Processing (if applicable)</div>
-  <div class="grid">
-    <div class="row"><div class="label">Received By</div><div class="val">{{ form.received_by or '—' }}</div></div>
-    <div class="row"><div class="label">Received Date</div><div class="val">{{ form.received_date or '—' }}</div></div>
-
-    <div class="row"><div class="label">Released To</div><div class="val">{{ form.released_to or '—' }}</div></div>
-    <div class="row"><div class="label">Release Date</div><div class="val">{{ form.released_date or '—' }}</div></div>
-
-    <div class="row"><div class="label">Returned To</div><div class="val">{{ form.returned_to or '—' }}</div></div>
-    <div class="row"><div class="label">Returned Date</div><div class="val">{{ form.returned_date or '—' }}</div></div>
-  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Chemical / Solution Name</th>
+        <th>Formula</th>
+        <th>Concentration</th>
+        <th>Is Concentrated?</th>
+        <th style="width:120px;">Volume/Weight</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td>{{ item.chemical_name }}</td>
+        <td>{{ item.formula or '—' }}</td>
+        <td>{{ item.concentration or '—' }}</td>
+        <td>{{ item.is_concentrated or '—' }}</td>
+        <td>{{ item.volume_needed }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
 
   <div class="actions no-print">
     <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>

@@ -40,6 +40,7 @@ class ReleaseForm(db.Model):
     # ---- approvals & receipt metadata ----
     status = db.Column(db.String(20), default="pending")  # 'pending' | 'approved' | 'declined'
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    request_ref = db.Column(db.String(40), index=True)
     ref_code = db.Column(db.String(40), unique=True, index=True)  # e.g., ERF-2025-00023
 
     submitted_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # faculty who submitted
@@ -100,6 +101,7 @@ class ChemicalForm(db.Model):
     # ---- approvals & receipt metadata ----
     status = db.Column(db.String(20), default="pending")  # 'pending' | 'approved' | 'declined'
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    request_ref = db.Column(db.String(40), index=True)
     ref_code = db.Column(db.String(40), unique=True, index=True)  # e.g., CRF-2025-00011
 
     submitted_by = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=True)  # faculty who submitted
@@ -137,6 +139,9 @@ class User(db.Model):
     password_hash = db.Column(db.String(200), nullable=False)
     email = db.Column(db.String(200), unique=True, nullable=True)
     faculty_number = db.Column(db.String(100), nullable=True)
+    first_name = db.Column(db.String(100), nullable=True)
+    middle_name = db.Column(db.String(100), nullable=True)
+    surname = db.Column(db.String(100), nullable=True)
 
     # Role
     role = db.Column(db.String(50), nullable=False, default="faculty")  # 'admin' | 'staff' | 'faculty'
@@ -154,6 +159,33 @@ class User(db.Model):
 
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
+
+    @property
+    def full_name(self) -> str:
+        parts = [
+            (self.first_name or "").strip(),
+            (self.middle_name or "").strip(),
+            (self.surname or "").strip(),
+        ]
+        return " ".join(part for part in parts if part)
+
+    @property
+    def display_name(self) -> str:
+        first = (self.first_name or "").strip()
+        middle = (self.middle_name or "").strip()
+        surname = (self.surname or "").strip()
+
+        if not first and not surname:
+            return self.username
+
+        parts = []
+        if first:
+            parts.append(first)
+        if middle:
+            parts.append(f"{middle[0].upper()}.")
+        if surname:
+            parts.append(surname)
+        return " ".join(parts)
 
     @property
     def is_approved(self) -> bool:

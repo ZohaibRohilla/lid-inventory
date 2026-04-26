@@ -5,7 +5,10 @@ __pycache__/
 
 # Virtual env
 venv/
+venv_broken_old/
+.venv/
 .env
+.tmp/
 
 # Databases & local state
 database.db

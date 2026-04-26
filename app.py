@@ -2,14 +2,17 @@ from flask import Flask, render_template, request, redirect, session, url_for, R
 from models import db, Equipment, ReleaseForm, LabItem, DamageForm, ChemicalForm, User
 from rules import check_overdue_items, check_low_stock
 from datetime import datetime, timedelta, date
+from dateutil.relativedelta import relativedelta
 from functools import wraps
 from uuid import uuid4
 import math
+from collections import OrderedDict
 from collections import defaultdict, Counter
 from sklearn.linear_model import LinearRegression
 import numpy as np
 from pdf_utils import html_string_to_pdf
 import os
+from sqlalchemy import inspect, text
 
 app = Flask(__name__)
 
@@ -32,8 +35,41 @@ app.secret_key = os.environ.get('SECRET_KEY', 'your_secret_key')  # Replace with
 
 db.init_app(app)
 
+def _ensure_compat_columns():
+    existing = {
+        column["name"]
+        for column in inspect(db.engine).get_columns("user")
+    }
+    for column_name in ("first_name", "middle_name", "surname"):
+        if column_name not in existing:
+            db.session.execute(text(f'ALTER TABLE "user" ADD COLUMN {column_name} VARCHAR(100)'))
+
+    release_existing = {
+        column["name"]
+        for column in inspect(db.engine).get_columns("release_form")
+    }
+    if "request_ref" not in release_existing:
+        db.session.execute(text("ALTER TABLE release_form ADD COLUMN request_ref VARCHAR(40)"))
+    db.session.execute(text(
+        "UPDATE release_form SET request_ref = ref_code "
+        "WHERE (request_ref IS NULL OR request_ref = '') AND ref_code IS NOT NULL"
+    ))
+
+    chemical_existing = {
+        column["name"]
+        for column in inspect(db.engine).get_columns("chemical_form")
+    }
+    if "request_ref" not in chemical_existing:
+        db.session.execute(text("ALTER TABLE chemical_form ADD COLUMN request_ref VARCHAR(40)"))
+    db.session.execute(text(
+        "UPDATE chemical_form SET request_ref = ref_code "
+        "WHERE (request_ref IS NULL OR request_ref = '') AND ref_code IS NOT NULL"
+    ))
+    db.session.commit()
+
 with app.app_context():
     db.create_all()
+    _ensure_compat_columns()
 
 # -------------------------
 # Helpers
@@ -63,6 +99,110 @@ def _parse_date_soft(s: str):
         except Exception:
             continue
     return None
+
+def _validate_needed_date(date_needed: str):
+    if not date_needed:
+        return "Date needed is required."
+    try:
+        date_obj = datetime.strptime(date_needed, '%Y-%m-%d').date()
+    except ValueError:
+        return "Invalid date format."
+
+    today = datetime.utcnow().date()
+    max_date = today + relativedelta(months=4)
+    if date_obj < today:
+        return "Date must be today or in the future."
+    if date_obj > max_date:
+        return "Date needed must be within 4 months from today."
+    return None
+
+def _validate_activity_no(activity_no: str):
+    if not activity_no:
+        return None
+    if not activity_no.isdigit():
+        return "Activity number must be an integer."
+    if int(activity_no) > 100:
+        return "Activity number must not exceed 100."
+    return None
+
+def _combine_time_range(start_time: str, end_time: str):
+    start_time = (start_time or "").strip()
+    end_time = (end_time or "").strip()
+    if not start_time or not end_time:
+        return None, "Start time and end time are required."
+    if start_time >= end_time:
+        return None, "End time must be later than start time."
+    return f"{start_time} - {end_time}", None
+
+def _equipment_request_ref(form: ReleaseForm) -> str:
+    return form.request_ref or form.ref_code or f"ERF-{form.id}"
+
+def _chemical_request_ref(form: ChemicalForm) -> str:
+    return form.request_ref or form.ref_code or f"CRF-{form.id}"
+
+def _equipment_request_groups(forms):
+    groups = OrderedDict()
+    for form in forms:
+        ref = _equipment_request_ref(form)
+        if ref not in groups:
+            groups[ref] = {
+                "request_ref": ref,
+                "representative": form,
+                "items": [],
+                "date_needed": form.date_needed,
+                "time_needed": form.schedule,
+                "submitted_at": form.submitted_at,
+                "instructor": form.instructor,
+                "program": form.program,
+                "course": form.course,
+                "status": form.status,
+            }
+        group = groups[ref]
+        group["items"].append(form)
+        if form.submitted_at and (
+            not group["submitted_at"] or form.submitted_at < group["submitted_at"]
+        ):
+            group["submitted_at"] = form.submitted_at
+        statuses = {item.status for item in group["items"]}
+        if "pending" in statuses:
+            group["status"] = "pending"
+        elif "declined" in statuses:
+            group["status"] = "declined"
+        elif statuses == {"approved"}:
+            group["status"] = "approved"
+    return list(groups.values())
+
+def _chemical_request_groups(forms):
+    groups = OrderedDict()
+    for form in forms:
+        ref = _chemical_request_ref(form)
+        if ref not in groups:
+            groups[ref] = {
+                "request_ref": ref,
+                "representative": form,
+                "items": [],
+                "date_needed": form.date_needed,
+                "time_needed": form.schedule,
+                "submitted_at": form.submitted_at,
+                "instructor": form.instructor,
+                "program": form.program,
+                "course_code": form.course_code,
+                "status": form.status,
+            }
+        group = groups[ref]
+        group["items"].append(form)
+        if form.submitted_at and (
+            not group["submitted_at"] or form.submitted_at < group["submitted_at"]
+        ):
+            group["submitted_at"] = form.submitted_at
+        statuses = {item.status for item in group["items"]}
+        if "pending" in statuses:
+            group["status"] = "pending"
+        elif "declined" in statuses:
+            group["status"] = "declined"
+        elif statuses == {"approved"}:
+            group["status"] = "approved"
+    return list(groups.values())
 
 def _filter_forms(forms, q: str, month: int | None, year: int | None, date_attr: str, search_fields: list[str]):
     """
@@ -317,7 +457,7 @@ def main_menu():
             if uid:
                 user = User.query.get(uid)
                 if user:
-                    faculty_name = user.username  # adjust if you later add full_name
+                    faculty_name = user.display_name
 
         if faculty_name:
             my_items = Equipment.query.filter_by(
@@ -410,6 +550,7 @@ def login():
             session['user_id'] = user.id
             session['role'] = _normalize_legacy(getattr(user, 'role', None))
             session['username'] = user.username
+            session['display_name'] = user.display_name
             
             return redirect(url_for('main_menu'))
 
@@ -425,12 +566,15 @@ def register():
     if request.method == 'POST':
         email = request.form.get('email', '').strip().lower()
         username = request.form.get('username', '').strip()
+        first_name = request.form.get('first_name', '').strip()
+        middle_name = request.form.get('middle_name', '').strip()
+        surname = request.form.get('surname', '').strip()
         faculty_number = request.form.get('faculty_number', '').strip()
         password = request.form.get('password', '')
 
         # Basic validation
-        if not email or not username or not password:
-            flash("Email, Username, and Password are required.", "danger")
+        if not email or not username or not first_name or not surname or not password:
+            flash("Email, Username, First Name, Surname, and Password are required.", "danger")
             return render_template('register.html')
 
         # Validate username format (no spaces, no uppercase letters)
@@ -454,6 +598,9 @@ def register():
             username=username,
             email=email,
             faculty_number=faculty_number,
+            first_name=first_name,
+            middle_name=middle_name,
+            surname=surname,
             role='faculty'
         )
         user.set_password(password)
@@ -472,6 +619,8 @@ def register():
 def logout():
     session.pop('user_id', None)
     session.pop('role', None)
+    session.pop('username', None)
+    session.pop('display_name', None)
     return redirect(url_for('login'))
 
 # -------------------------
@@ -481,9 +630,20 @@ def logout():
 @login_required
 def pending_accounts():
     _require_admin()
-    # Only show explicit 'pending'
+    q = (request.args.get('q') or '').strip().lower()
     users = User.query.filter(getattr(User, 'status') == 'pending').order_by(User.id.asc()).all()
-    return render_template('pending_accounts.html', users=users)
+    if q:
+        users = [
+            user for user in users
+            if q in (user.username or "").lower()
+            or q in (user.email or "").lower()
+            or q in (user.faculty_number or "").lower()
+            or q in (user.first_name or "").lower()
+            or q in (user.middle_name or "").lower()
+            or q in (user.surname or "").lower()
+            or q in (user.display_name or "").lower()
+        ]
+    return render_template('pending_accounts.html', users=users, q=q)
 
 @app.route('/pending-accounts/<int:user_id>/approve', methods=['POST'])
 @login_required
@@ -562,7 +722,7 @@ def return_item(item_id):
 
         db.session.commit()
 
-    return redirect('/main')
+    return redirect(url_for('borrowed_equipment'))
 
 @app.route('/delete/<int:item_id>')
 @login_required
@@ -576,6 +736,44 @@ def delete_item(item_id):
 # -------------------------
 # Release Form (faculty) -> submit as "pending"; stock handled on approval
 # -------------------------
+def _release_form_context():
+    inventory_stock = {}
+    programs = []
+    subjects = []
+    grade_levels = []
+
+    try:
+        items = LabItem.query.all()
+        for item in items:
+            inventory_stock[item.name] = item.stock
+
+        program_records = db.session.query(ReleaseForm.program).filter(
+            ReleaseForm.program != None,
+            ReleaseForm.program != ''
+        ).distinct().all()
+        programs = sorted(list(set([p[0] for p in program_records if p[0]])))
+
+        course_records = db.session.query(ReleaseForm.course).filter(
+            ReleaseForm.course != None,
+            ReleaseForm.course != ''
+        ).distinct().all()
+        subjects = sorted(list(set([c[0] for c in course_records if c[0]])))
+
+        section_records = db.session.query(ReleaseForm.section).filter(
+            ReleaseForm.section != None,
+            ReleaseForm.section != ''
+        ).distinct().all()
+        grade_levels = sorted(list(set([s[0] for s in section_records if s[0]])))
+    except Exception as e:
+        print(f"Error fetching release form context: {e}")
+
+    return {
+        "inventory_stock": inventory_stock,
+        "programs": programs,
+        "subjects": subjects,
+        "grade_levels": grade_levels,
+    }
+
 @app.route('/release_form', methods=['GET', 'POST'])
 @login_required
 def release_form():
@@ -588,7 +786,10 @@ def release_form():
             section = request.form.get('section', '').strip()
             description = request.form.get('description', '').strip()
             activity_no = request.form.get('activity_no', '').strip()
-            schedule = request.form.get('schedule', '').strip()
+            schedule, schedule_error = _combine_time_range(
+                request.form.get('time_start', ''),
+                request.form.get('time_end', '')
+            )
             group_count = request.form.get('group_count', '').strip()
             date_needed = request.form.get('date_needed', '').strip()
             instructor = request.form.get('instructor', '').strip()
@@ -597,24 +798,22 @@ def release_form():
             # Validate required dropdown fields are not empty
             if not program:
                 flash("Program is required.", "danger")
-                return render_template('release_form.html')
+                return render_template('release_form.html', **_release_form_context())
             if not course:
                 flash("Subject/Course is required.", "danger")
-                return render_template('release_form.html')
+                return render_template('release_form.html', **_release_form_context())
             if not instructor:
                 flash("Instructor name is required.", "danger")
-                return render_template('release_form.html')
-            
-            # Validate date_needed is not in the past
-            if date_needed:
-                try:
-                    date_obj = datetime.strptime(date_needed, '%Y-%m-%d').date()
-                    if date_obj < datetime.utcnow().date():
-                        flash("Date must be today or in the future.", "danger")
-                        return render_template('release_form.html')
-                except ValueError:
-                    flash("Invalid date format.", "danger")
-                    return render_template('release_form.html')
+                return render_template('release_form.html', **_release_form_context())
+
+            for validation_error in (
+                _validate_activity_no(activity_no),
+                schedule_error,
+                _validate_needed_date(date_needed),
+            ):
+                if validation_error:
+                    flash(validation_error, "danger")
+                    return render_template('release_form.html', **_release_form_context())
             
             # Process multiple equipment items
             i = 1
@@ -647,45 +846,12 @@ def release_form():
             if insufficient_stock_errors:
                 for error in insufficient_stock_errors:
                     flash(error, "danger")
-                # Get inventory stock and datalist lists for template
-                inventory_stock = {}
-                programs = []
-                subjects = []
-                grade_levels = []
-                try:
-                    items = LabItem.query.all()
-                    for item in items:
-                        inventory_stock[item.name] = item.stock
-                    
-                    program_records = db.session.query(ReleaseForm.program).filter(
-                        ReleaseForm.program != None,
-                        ReleaseForm.program != ''
-                    ).distinct().all()
-                    programs = sorted(list(set([p[0] for p in program_records if p[0]])))
-                    
-                    course_records = db.session.query(ReleaseForm.course).filter(
-                        ReleaseForm.course != None,
-                        ReleaseForm.course != ''
-                    ).distinct().all()
-                    subjects = sorted(list(set([c[0] for c in course_records if c[0]])))
-                    
-                    section_records = db.session.query(ReleaseForm.section).filter(
-                        ReleaseForm.section != None,
-                        ReleaseForm.section != ''
-                    ).distinct().all()
-                    grade_levels = sorted(list(set([s[0] for s in section_records if s[0]])))
-                except Exception as e:
-                    print(f"Error fetching inventory stock and datalist lists: {e}")
-                
-                return render_template('release_form.html', 
-                                     inventory_stock=inventory_stock,
-                                     programs=programs,
-                                     subjects=subjects,
-                                     grade_levels=grade_levels)
+                return render_template('release_form.html', **_release_form_context())
             
             # Second pass: create forms if all validations passed
             i = 1
             created_count = 0
+            request_ref = make_ref('ERF')
             while f'equipment_{i}' in request.form:
                 equipment = request.form.get(f'equipment_{i}', '').strip()
                 qty = request.form.get(f'qty_{i}', '1')
@@ -696,9 +862,6 @@ def release_form():
                         qty_int = int(qty)
                     except ValueError:
                         qty_int = 1
-                    
-                    # Generate unique reference code for EACH equipment item
-                    ref_code = make_ref('ERF')
                     
                     # Create ReleaseForm entry for each equipment
                     form = ReleaseForm(
@@ -719,7 +882,8 @@ def release_form():
                         status='pending',
                         submitted_by=session.get('user_id'),
                         submitted_at=datetime.utcnow(),
-                        ref_code=ref_code
+                        request_ref=request_ref,
+                        ref_code=make_ref('ERF')
                     )
                     db.session.add(form)
                     created_count += 1
@@ -728,7 +892,7 @@ def release_form():
             
             if created_count > 0:
                 db.session.commit()
-                flash(f'Equipment request submitted successfully! ({created_count} item{"s" if created_count > 1 else ""} added)', 'success')
+                flash(f'Equipment request {request_ref} submitted successfully! ({created_count} item{"s" if created_count > 1 else ""} added)', 'success')
                 return redirect(url_for('my_requests'))
             else:
                 flash('No equipment items were added. Please add at least one item.', 'warning')
@@ -740,52 +904,7 @@ def release_form():
             flash('Error submitting form. Please try again.', 'error')
             return redirect(url_for('release_form'))
     
-    # Query all LabItem to build inventory stock dict
-    inventory_stock = {}
-    try:
-        items = LabItem.query.all()
-        for item in items:
-            inventory_stock[item.name] = item.stock
-    except Exception as e:
-        print(f"Error fetching inventory stock: {e}")
-        inventory_stock = {}
-    
-    # Query unique programs, courses, and sections from ReleaseForm records
-    programs = []
-    subjects = []
-    grade_levels = []
-    try:
-        # Get unique programs (non-null, non-empty)
-        program_records = db.session.query(ReleaseForm.program).filter(
-            ReleaseForm.program != None,
-            ReleaseForm.program != ''
-        ).distinct().all()
-        programs = sorted(list(set([p[0] for p in program_records if p[0]])))
-        
-        # Get unique courses (non-null, non-empty)
-        course_records = db.session.query(ReleaseForm.course).filter(
-            ReleaseForm.course != None,
-            ReleaseForm.course != ''
-        ).distinct().all()
-        subjects = sorted(list(set([c[0] for c in course_records if c[0]])))
-        
-        # Get unique sections (non-null, non-empty)
-        section_records = db.session.query(ReleaseForm.section).filter(
-            ReleaseForm.section != None,
-            ReleaseForm.section != ''
-        ).distinct().all()
-        grade_levels = sorted(list(set([s[0] for s in section_records if s[0]])))
-    except Exception as e:
-        print(f"Error fetching unique form values: {e}")
-        programs = []
-        subjects = []
-        grade_levels = []
-    
-    return render_template('release_form.html', 
-                         inventory_stock=inventory_stock,
-                         programs=programs,
-                         subjects=subjects,
-                         grade_levels=grade_levels)
+    return render_template('release_form.html', **_release_form_context())
 
 # -------------------------
 # Inventory (LabItem) -> staff/admin
@@ -944,47 +1063,80 @@ def print_inventory_pdf():
 @role_required(['faculty'])
 def chemical_release_form():
     if request.method == 'POST':
-        if not request.form['program'] or not request.form['course_code'] or not request.form['chemical_name']:
-            flash("Program, Course Code, and Chemical Name are required.", "danger")
-            return redirect('/chemical-release-form')
-
-        if not request.form['volume_needed'].isdigit() or int(request.form['volume_needed']) <= 0:
-            flash("Volume needed must be a positive number.", "danger")
-            return redirect('/chemical-release-form')
-
-        form = ChemicalForm(
-            program=request.form['program'],
-            course_code=request.form['course_code'],
-            title=request.form['title'],
-            section=request.form['section'],
-            course_description=request.form['course_description'],
-            activity_no=request.form['activity_no'],
-            schedule=request.form['schedule'],
-            group_count=request.form['group_count'],
-            date_needed=request.form['date_needed'],
-            instructor=request.form['instructor'],
-            instructor_signature=request.form['instructor_signature'],
-            chemical_name=request.form['chemical_name'],
-            formula=request.form['formula'],
-            concentration=request.form['concentration'],
-            is_concentrated=request.form['is_concentrated'],
-            volume_needed=request.form['volume_needed'],
-            instructions=request.form['instructions'],
-            remarks=request.form['remarks'],
-            received_by=request.form['received_by'],
-            received_date=request.form['received_date'],
-            returned_to=request.form['returned_to'],
-            returned_date=request.form['returned_date'],
-            released_to=request.form['released_to'],
-            released_date=request.form['released_date'],
-            status='pending',
-            submitted_at=datetime.utcnow(),
-            ref_code=make_ref('CRF'),
-            submitted_by=session.get('user_id')
+        program = request.form.get('program', '').strip()
+        course_code = request.form.get('course_code', '').strip()
+        activity_no = request.form.get('activity_no', '').strip()
+        date_needed = request.form.get('date_needed', '').strip()
+        schedule, schedule_error = _combine_time_range(
+            request.form.get('time_start', ''),
+            request.form.get('time_end', '')
         )
-        db.session.add(form)
+
+        if not program or not course_code:
+            flash("Program and Course Code are required.", "danger")
+            return redirect('/chemical-release-form')
+
+        for validation_error in (
+            _validate_activity_no(activity_no),
+            schedule_error,
+            _validate_needed_date(date_needed),
+        ):
+            if validation_error:
+                flash(validation_error, "danger")
+                return redirect('/chemical-release-form')
+
+        created_count = 0
+        i = 1
+        request_ref = make_ref('CRF')
+        while f'chemical_name_{i}' in request.form:
+            chemical_name = request.form.get(f'chemical_name_{i}', '').strip()
+            volume_needed = request.form.get(f'volume_needed_{i}', '').strip()
+            if chemical_name and volume_needed:
+                if not volume_needed.isdigit() or int(volume_needed) <= 0:
+                    flash(f"Volume/weight for {chemical_name} must be a positive integer.", "danger")
+                    return redirect('/chemical-release-form')
+
+                form = ChemicalForm(
+                    program=program,
+                    course_code=course_code,
+                    title=request.form.get('title', '').strip(),
+                    section=request.form.get('section', '').strip(),
+                    course_description=request.form.get('course_description', '').strip(),
+                    activity_no=activity_no,
+                    schedule=schedule,
+                    group_count=request.form.get('group_count', '').strip(),
+                    date_needed=date_needed,
+                    instructor=request.form.get('instructor', '').strip(),
+                    instructor_signature=request.form.get('instructor_signature', '').strip(),
+                    chemical_name=chemical_name,
+                    formula=request.form.get(f'formula_{i}', '').strip(),
+                    concentration=request.form.get(f'concentration_{i}', '').strip(),
+                    is_concentrated=request.form.get(f'is_concentrated_{i}', '').strip(),
+                    volume_needed=volume_needed,
+                    instructions='',
+                    remarks='',
+                    received_by='',
+                    received_date='',
+                    returned_to='',
+                    returned_date='',
+                    released_to='',
+                    released_date='',
+                    status='pending',
+                    submitted_at=datetime.utcnow(),
+                    request_ref=request_ref,
+                    ref_code=request_ref if created_count == 0 else make_ref('CRF'),
+                    submitted_by=session.get('user_id')
+                )
+                db.session.add(form)
+                created_count += 1
+            i += 1
+
+        if created_count == 0:
+            flash("Please add at least one chemical.", "warning")
+            return redirect('/chemical-release-form')
+
         db.session.commit()
-        flash(f"Chemical request submitted for staff approval. Reference: {form.ref_code}", "success")
+        flash(f"Chemical request submitted for staff approval. Reference: {request_ref}", "success")
         return redirect('/main')
     return render_template('chemical_form.html')
 
@@ -1032,8 +1184,10 @@ def damage_form():
 @login_required
 @role_required(['staff'])  # Approvals are for staff
 def approvals_dashboard():
-    pending_equipment = ReleaseForm.query.filter_by(status='pending').order_by(ReleaseForm.submitted_at.asc()).all()
-    pending_chemical = ChemicalForm.query.filter_by(status='pending').order_by(ChemicalForm.submitted_at.asc()).all()
+    pending_equipment_forms = ReleaseForm.query.filter_by(status='pending').order_by(ReleaseForm.submitted_at.asc()).all()
+    pending_equipment = _equipment_request_groups(pending_equipment_forms)
+    pending_chemical_forms = ChemicalForm.query.filter_by(status='pending').order_by(ChemicalForm.submitted_at.asc()).all()
+    pending_chemical = _chemical_request_groups(pending_chemical_forms)
     return render_template('approvals.html',
                            pending_equipment=pending_equipment,
                            pending_chemical=pending_chemical)
@@ -1048,42 +1202,48 @@ def approve_equipment(form_id):
         flash("This request is not pending.", "warning")
         return redirect(url_for('approvals_dashboard'))
 
-    # Check stock availability BEFORE approval
-    try:
-        qty = int(form.qty)
-    except (TypeError, ValueError):
-        qty = 0
-    if qty <= 0:
-        flash("Invalid quantity on the request.", "danger")
-        return redirect(url_for('approvals_dashboard'))
+    request_ref = form.request_ref
+    forms = ReleaseForm.query.filter_by(request_ref=request_ref, status='pending').all() if request_ref else [form]
+    if not forms:
+        forms = [form]
 
-    lab_item = LabItem.query.filter_by(name=form.equipment).first()
-    if not lab_item or lab_item.stock < qty:
-        available = lab_item.stock if lab_item else 0
-        flash(f"Not enough stock for {form.equipment}. Available: {available}, requested: {qty}.", "danger")
-        return redirect(url_for('approvals_dashboard'))
+    lab_items = {}
+    for item in forms:
+        try:
+            qty = int(item.qty)
+        except (TypeError, ValueError):
+            qty = 0
+        if qty <= 0:
+            flash(f"Invalid quantity on {item.equipment}.", "danger")
+            return redirect(url_for('approvals_dashboard'))
 
-    # Deduct stock
-    lab_item.stock -= qty
+        lab_item = LabItem.query.filter_by(name=item.equipment).first()
+        if not lab_item or lab_item.stock < qty:
+            available = lab_item.stock if lab_item else 0
+            flash(f"Not enough stock for {item.equipment}. Available: {available}, requested: {qty}.", "danger")
+            return redirect(url_for('approvals_dashboard'))
+        lab_items[item.id] = (lab_item, qty)
 
-    # Create Equipment checkout rows
     checkout_time = datetime.utcnow()
-    for _ in range(qty):
-        equipment_checkout = Equipment(
-            name=form.equipment,
-            checked_out_by=form.instructor or "Unknown",
-            checked_out_at=checkout_time,
-            is_returned=False
-        )
-        db.session.add(equipment_checkout)
+    decided_at = datetime.utcnow()
+    for item in forms:
+        lab_item, qty = lab_items[item.id]
+        lab_item.stock -= qty
+        for _ in range(qty):
+            equipment_checkout = Equipment(
+                name=item.equipment,
+                checked_out_by=item.instructor or "Unknown",
+                checked_out_at=checkout_time,
+                is_returned=False
+            )
+            db.session.add(equipment_checkout)
 
-    # Mark approved + stamp decider
-    form.status = 'approved'
-    form.decided_by = session.get('user_id')
-    form.decided_at = datetime.utcnow()
+        item.status = 'approved'
+        item.decided_by = session.get('user_id')
+        item.decided_at = decided_at
     db.session.commit()
 
-    flash(f"Approved equipment request {form.ref_code} and deducted {qty} from inventory.", "success")
+    flash(f"Approved equipment request {_equipment_request_ref(form)}.", "success")
     return redirect(url_for('approvals_dashboard'))
 
 @app.route('/approvals/equipment/<int:form_id>/decline', methods=['POST'])
@@ -1095,13 +1255,20 @@ def decline_equipment(form_id):
         flash("This request is not pending.", "warning")
         return redirect(url_for('approvals_dashboard'))
 
+    request_ref = form.request_ref
+    forms = ReleaseForm.query.filter_by(request_ref=request_ref, status='pending').all() if request_ref else [form]
+    if not forms:
+        forms = [form]
+
     reason = (request.form.get('reason') or '').strip()
-    form.status = 'declined'
-    form.decision_notes = reason
-    form.decided_by = session.get('user_id')
-    form.decided_at = datetime.utcnow()
+    decided_at = datetime.utcnow()
+    for item in forms:
+        item.status = 'declined'
+        item.decision_notes = reason
+        item.decided_by = session.get('user_id')
+        item.decided_at = decided_at
     db.session.commit()
-    flash(f"Declined equipment request {form.ref_code}." + (f" Reason: {reason}" if reason else ""), "warning")
+    flash(f"Declined equipment request {_equipment_request_ref(form)}." + (f" Reason: {reason}" if reason else ""), "warning")
     return redirect(url_for('approvals_dashboard'))
 
 # ---- Approve/Decline Chemical ----
@@ -1114,12 +1281,18 @@ def approve_chemical(form_id):
         flash("This request is not pending.", "warning")
         return redirect(url_for('approvals_dashboard'))
 
-    # No chemical stock model yet; just mark approved.
-    form.status = 'approved'
-    form.decided_by = session.get('user_id')
-    form.decided_at = datetime.utcnow()
+    request_ref = form.request_ref
+    forms = ChemicalForm.query.filter_by(request_ref=request_ref, status='pending').all() if request_ref else [form]
+    if not forms:
+        forms = [form]
+
+    decided_at = datetime.utcnow()
+    for item in forms:
+        item.status = 'approved'
+        item.decided_by = session.get('user_id')
+        item.decided_at = decided_at
     db.session.commit()
-    flash(f"Approved chemical request {form.ref_code}.", "success")
+    flash(f"Approved chemical request {_chemical_request_ref(form)}.", "success")
     return redirect(url_for('approvals_dashboard'))
 
 @app.route('/approvals/chemical/<int:form_id>/decline', methods=['POST'])
@@ -1131,13 +1304,20 @@ def decline_chemical(form_id):
         flash("This request is not pending.", "warning")
         return redirect(url_for('approvals_dashboard'))
 
+    request_ref = form.request_ref
+    forms = ChemicalForm.query.filter_by(request_ref=request_ref, status='pending').all() if request_ref else [form]
+    if not forms:
+        forms = [form]
+
     reason = (request.form.get('reason') or '').strip()
-    form.status = 'declined'
-    form.decision_notes = reason
-    form.decided_by = session.get('user_id')
-    form.decided_at = datetime.utcnow()
+    decided_at = datetime.utcnow()
+    for item in forms:
+        item.status = 'declined'
+        item.decision_notes = reason
+        item.decided_by = session.get('user_id')
+        item.decided_at = decided_at
     db.session.commit()
-    flash(f"Declined chemical request {form.ref_code}." + (f" Reason: {reason}" if reason else ""), "warning")
+    flash(f"Declined chemical request {_chemical_request_ref(form)}." + (f" Reason: {reason}" if reason else ""), "warning")
     return redirect(url_for('approvals_dashboard'))
 
 # -------------------------
@@ -1151,8 +1331,10 @@ def my_requests():
     
     # Get all requests (pending, approved, declined) for this faculty member
     # Ordered by most recent first
-    equipment_reqs = ReleaseForm.query.filter_by(submitted_by=uid).order_by(ReleaseForm.submitted_at.desc()).all()
-    chemical_reqs = ChemicalForm.query.filter_by(submitted_by=uid).order_by(ChemicalForm.submitted_at.desc()).all()
+    equipment_forms = ReleaseForm.query.filter_by(submitted_by=uid).order_by(ReleaseForm.submitted_at.desc()).all()
+    equipment_reqs = _equipment_request_groups(equipment_forms)
+    chemical_forms = ChemicalForm.query.filter_by(submitted_by=uid).order_by(ChemicalForm.submitted_at.desc()).all()
+    chemical_reqs = _chemical_request_groups(chemical_forms)
     
     print(f"Faculty {uid}: Found {len(equipment_reqs)} equipment requests and {len(chemical_reqs)} chemical requests")
     
@@ -1174,7 +1356,11 @@ def receipt_equipment(form_id):
     owner_id = form.submitted_by or 0
     if not _can_view_receipt(owner_id):
         abort(403)
-    return render_template('receipt_equipment.html', form=form)
+    if form.request_ref:
+        items = ReleaseForm.query.filter_by(request_ref=form.request_ref).order_by(ReleaseForm.id.asc()).all()
+    else:
+        items = [form]
+    return render_template('receipt_equipment.html', form=form, items=items, request_ref=_equipment_request_ref(form))
 
 @app.route('/receipt/chemical/<int:form_id>')
 @login_required
@@ -1183,7 +1369,16 @@ def receipt_chemical(form_id):
     owner_id = form.submitted_by or 0
     if not _can_view_receipt(owner_id):
         abort(403)
-    return render_template('receipt_chemical.html', form=form)
+    if form.request_ref:
+        items = ChemicalForm.query.filter_by(request_ref=form.request_ref).order_by(ChemicalForm.id.asc()).all()
+    else:
+        items = [form]
+    return render_template(
+        'receipt_chemical.html',
+        form=form,
+        items=items,
+        request_ref=_chemical_request_ref(form)
+    )
 
 @app.route('/usage-history')
 @login_required
@@ -1779,8 +1974,9 @@ from datetime import datetime, date  # make sure this is at the top
 @login_required
 @role_required(['staff', 'admin'])
 def equipment_schedule():
-    # Only approved equipment requests with a valid date_needed
-    forms = ReleaseForm.query.filter_by(status='approved').all()
+    # Show upcoming scheduled equipment requests that are still active in workflow.
+    forms = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending'])).all()
+    request_target = (request.args.get('request_ref') or '').strip()
 
     upcoming = []
     today = date.today()
@@ -1798,72 +1994,75 @@ def equipment_schedule():
         if d >= today:
             upcoming.append((d, f))
 
-    # sort by date_needed then ref_code
-    upcoming.sort(key=lambda x: (x[0], x[1].ref_code or x[1].id))
-    # group by date for template
-    grouped = {}
-    for d, f in upcoming:
-        key = d.strftime('%Y-%m-%d')
-        grouped.setdefault(key, []).append(f)
+    # sort by date_needed then request reference
+    upcoming.sort(key=lambda x: (x[0], _equipment_request_ref(x[1])))
 
-    return render_template('schedule.html', grouped=grouped)
+    groups_by_ref = _equipment_request_groups([f for _, f in upcoming])
+
+    grouped = {}
+    for group in groups_by_ref:
+        dn = (group["date_needed"] or "").strip()
+        try:
+            d = datetime.strptime(dn, '%Y-%m-%d').date()
+        except ValueError:
+            continue
+        grouped.setdefault(d.strftime('%Y-%m-%d'), []).append(group)
+
+    return render_template('schedule.html', grouped=grouped, request_target=request_target)
 
 
 # Calendar events API for FullCalendar
 @app.route('/calendar-events', methods=['GET'])
 @login_required
 def calendar_events():
-    """Return ReleaseForm entries (approved or pending) as FullCalendar event objects.
-
-    Each event will include: id, title, start, end (when available).
-    """
-    forms = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending'])).all()
+    """Return grouped equipment requests as FullCalendar event objects."""
+    role = _normalize_legacy(session.get('role'))
+    query = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending']))
+    if role == 'faculty':
+        query = query.filter_by(submitted_by=session.get('user_id'))
+    forms = query.order_by(ReleaseForm.submitted_at.asc()).all()
+    requests = _equipment_request_groups(forms)
     events = []
 
-    def _to_iso(s: str):
+    def _date_to_iso(s: str):
         if not s:
             return None
         s = s.strip()
-        # try ISO first
-        try:
-            dt = datetime.fromisoformat(s)
-            return dt.isoformat()
-        except Exception:
-            pass
-
-        # try the project's soft parser (date-only formats)
         dt = _parse_date_soft(s)
         if dt:
-            return dt.isoformat()
-
-        # try common date-time formats
-        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M", "%d/%m/%Y %H:%M"):
-            try:
-                dt = datetime.strptime(s, fmt)
-                return dt.isoformat()
-            except Exception:
-                continue
-
+            return dt.date().isoformat()
         return None
 
-    for f in forms:
-        # Title: prefer program + course; fall back to title or activity_no
-        parts = []
-        if f.program:
-            parts.append(f.program)
-        subj = f.course or f.title or f.activity_no
-        if subj:
-            parts.append(subj)
-        title = " - ".join(parts) if parts else f"Release {f.id}"
+    for req in requests:
+        representative = req["representative"]
+        title_parts = [req["request_ref"]]
+        descriptor = representative.course or representative.section or representative.title or representative.activity_no
+        if descriptor:
+            title_parts.append(descriptor)
 
-        start = _to_iso(f.release_date or f.date_needed)
-        end = _to_iso(f.return_date)
+        start = _date_to_iso(req["date_needed"])
+        if not start:
+            continue
 
-        ev = {"id": f.id, "title": title}
+        if role in ('admin', 'staff'):
+            event_url = url_for('equipment_schedule', request_ref=req["request_ref"])
+        else:
+            event_url = url_for('receipt_equipment', form_id=representative.id)
+
+        ev = {
+            "id": representative.id,
+            "title": " | ".join(title_parts),
+            "url": event_url,
+            "allDay": True,
+        }
         if start:
             ev["start"] = start
-        if end:
-            ev["end"] = end
+        ev["extendedProps"] = {
+            "request_ref": req["request_ref"],
+            "status": req["status"],
+            "time_needed": req["time_needed"] or "",
+            "item_count": len(req["items"]),
+        }
 
         events.append(ev)
 

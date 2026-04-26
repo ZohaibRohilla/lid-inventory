@@ -136,17 +136,32 @@
           <div class="grid">
             <div class="full">
               <label for="email">Email</label>
-              <input id="email" name="email" type="email" required autocomplete="email" placeholder="name@ust-legazpi.edu.ph">
+              <input id="email" name="email" type="email" required autocomplete="email" placeholder="name@ust-legazpi.edu.ph" value="{{ request.form.get('email', '') }}">
+            </div>
+
+            <div>
+              <label for="first_name">First Name</label>
+              <input id="first_name" name="first_name" type="text" required autocomplete="given-name" placeholder="e.g. Juan" value="{{ request.form.get('first_name', '') }}">
+            </div>
+
+            <div>
+              <label for="middle_name">Middle Name (optional)</label>
+              <input id="middle_name" name="middle_name" type="text" autocomplete="additional-name" placeholder="e.g. Santos" value="{{ request.form.get('middle_name', '') }}">
+            </div>
+
+            <div>
+              <label for="surname">Surname</label>
+              <input id="surname" name="surname" type="text" required autocomplete="family-name" placeholder="e.g. Dela Cruz" value="{{ request.form.get('surname', '') }}">
             </div>
 
             <div>
               <label for="username">Username</label>
-              <input id="username" name="username" type="text" required autocomplete="username" placeholder="e.g. jdelacruz">
+              <input id="username" name="username" type="text" required autocomplete="username" placeholder="e.g. jdelacruz" value="{{ request.form.get('username', '') }}">
             </div>
 
             <div>
               <label for="faculty_number">Faculty Number (optional)</label>
-              <input id="faculty_number" name="faculty_number" type="text" placeholder="e.g. F-2025-0012">
+              <input id="faculty_number" name="faculty_number" type="text" placeholder="e.g. F-2025-0012" value="{{ request.form.get('faculty_number', '') }}">
             </div>
 
             <div class="full">

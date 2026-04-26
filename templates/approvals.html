@@ -36,33 +36,37 @@
       <table>
         <thead>
           <tr>
-            <th style="width:70px;">ID</th>
+            <th style="width:150px;">Request Reference</th>
             <th>Equipment</th>
-            <th>Qty</th>
             <th>Instructor</th>
             <th>Program/Course</th>
             <th>Date Needed</th>
+            <th>Time Needed</th>
             <th style="width:280px;">Actions</th>
           </tr>
         </thead>
         <tbody>
-          {% for f in pending_equipment %}
+          {% for req in pending_equipment %}
           <tr>
-            <td>{{ f.id }}</td>
-            <td>{{ f.equipment }}</td>
-            <td>{{ f.qty }}</td>
-            <td>{{ f.instructor }}</td>
-            <td>{{ f.program }} / {{ f.course }}</td>
-            <td>{{ f.date_needed }}</td>
+            <td>{{ req['request_ref'] }}</td>
+            <td>
+              {% for item in req['items'] %}
+                <div>{{ item.equipment }} <span class="muted">x{{ item.qty }}</span></div>
+              {% endfor %}
+            </td>
+            <td>{{ req['instructor'] }}</td>
+            <td>{{ req['program'] }} / {{ req['course'] }}</td>
+            <td>{{ req['date_needed'] }}</td>
+            <td>{{ req['time_needed'] or '—' }}</td>
             <td>
               <div class="actions">
                 <!-- Approve -->
-                <form method="POST" action="{{ url_for('approve_equipment', form_id=f.id) }}">
+                <form method="POST" action="{{ url_for('approve_equipment', form_id=req['representative'].id) }}">
                   <button class="btn approve" type="submit">Approve</button>
                 </form>
 
                 <!-- Decline with optional reason -->
-                <form method="POST" action="{{ url_for('decline_equipment', form_id=f.id) }}">
+                <form method="POST" action="{{ url_for('decline_equipment', form_id=req['representative'].id) }}">
                   <textarea class="reason" name="reason" rows="2" placeholder="Reason (optional)"></textarea>
                   <button class="btn decline" type="submit">Decline</button>
                 </form>
@@ -82,33 +86,37 @@
       <table>
         <thead>
           <tr>
-            <th style="width:70px;">ID</th>
-            <th>Chemical</th>
-            <th>Volume</th>
+            <th style="width:150px;">Request Reference</th>
+            <th>Chemicals</th>
             <th>Instructor</th>
             <th>Program/Course</th>
             <th>Date Needed</th>
+            <th>Time Needed</th>
             <th style="width:280px;">Actions</th>
           </tr>
         </thead>
         <tbody>
-          {% for f in pending_chemical %}
+          {% for req in pending_chemical %}
           <tr>
-            <td>{{ f.id }}</td>
-            <td>{{ f.chemical_name }}</td>
-            <td>{{ f.volume_needed }}</td>
-            <td>{{ f.instructor }}</td>
-            <td>{{ f.program }} / {{ f.course_code }}</td>
-            <td>{{ f.date_needed }}</td>
+            <td>{{ req['request_ref'] }}</td>
+            <td>
+              {% for item in req['items'] %}
+                <div>{{ item.chemical_name }} <span class="muted">x{{ item.volume_needed }}</span></div>
+              {% endfor %}
+            </td>
+            <td>{{ req['instructor'] }}</td>
+            <td>{{ req['program'] }} / {{ req['course_code'] }}</td>
+            <td>{{ req['date_needed'] }}</td>
+            <td>{{ req['time_needed'] or '—' }}</td>
             <td>
               <div class="actions">
                 <!-- Approve -->
-                <form method="POST" action="{{ url_for('approve_chemical', form_id=f.id) }}">
+                <form method="POST" action="{{ url_for('approve_chemical', form_id=req['representative'].id) }}">
                   <button class="btn approve" type="submit">Approve</button>
                 </form>
 
                 <!-- Decline with optional reason -->
-                <form method="POST" action="{{ url_for('decline_chemical', form_id=f.id) }}">
+                <form method="POST" action="{{ url_for('decline_chemical', form_id=req['representative'].id) }}">
                   <textarea class="reason" name="reason" rows="2" placeholder="Reason (optional)"></textarea>
                   <button class="btn decline" type="submit">Decline</button>
                 </form>

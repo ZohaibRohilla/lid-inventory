@@ -65,7 +65,7 @@
       type="text"
       name="q"
       value="{{ q or '' }}"
-      placeholder="Search by username, email, faculty #…"
+      placeholder="Search by name, username, email, faculty #..."
       aria-label="Search users"
     />
     <button class="btn btn-primary" type="submit">Apply</button>
@@ -77,6 +77,9 @@
       <thead>
         <tr>
           <th style="width:70px;">ID</th>
+          <th>First Name</th>
+          <th>Middle Name</th>
+          <th>Surname</th>
           <th>Username</th>
           <th>Email</th>
           <th>Faculty #</th>
@@ -91,6 +94,9 @@
         {% for u in users %}
         <tr>
           <td>{{ u.id }}</td>
+          <td>{{ u.first_name or '—' }}</td>
+          <td>{{ u.middle_name or '—' }}</td>
+          <td>{{ u.surname or '—' }}</td>
           <td>{{ u.username }}</td>
           <td>{{ u.email or '—' }}</td>
           <td>{{ u.faculty_number or '—' }}</td>
@@ -112,7 +118,7 @@
           <td class="muted">
             {% if u.decided_by %}By #{{ u.decided_by }}{% endif %}
             {% if u.decided_at %}<br>{{ u.decided_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}
-            {% if u.decision_notes %}<br>“{{ u.decision_notes }}”{% endif %}
+            {% if u.decision_notes %}<br>"{{ u.decision_notes }}"{% endif %}
             {% if not (u.decided_by or u.decided_at) %}—{% endif %}
           </td>
           <td>
@@ -127,7 +133,7 @@
 
               <!-- DECLINE (optional note) -->
               <form method="post" action="{{ url_for('decline_account', user_id=u.id) }}">
-                <input class="notes" type="text" name="notes" placeholder="Decline note (optional)" />
+                <input class="notes" type="text" name="decision_notes" placeholder="Decline note (optional)" />
                 <button class="btn btn-danger" type="submit"
                         {% if u.status != 'pending' %}disabled{% endif %}>
                   Decline
@@ -138,7 +144,7 @@
         </tr>
         {% else %}
         <tr>
-          <td colspan="9" class="muted">No accounts found.</td>
+          <td colspan="12" class="muted">No accounts found.</td>
         </tr>
         {% endfor %}
       </tbody>

@@ -12,8 +12,8 @@
     color:#6b7280; font-size:14px; padding:8px 2px;
   }
   
-  .dashboard-grid{
-    display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;
+  .dashboard-stack{
+    display:grid; grid-template-columns:1fr; gap:16px; margin-top:16px;
   }
 
   .inventory-table{
@@ -36,19 +36,31 @@
     position:relative; width:100%; height:250px;
   }
 
-  /* Fixed-size calendar tile, no internal scroll */
   #calendar{
-    max-height:260px;
+    width:100%;
   }
   .fc-scroller-harness, .fc-scroller{
-    max-height:220px !important;
+    max-height:none !important;
   }
 
-  @media (max-width:1200px){ .dashboard-grid{ grid-template-columns:1fr; } }
+  .inventory-wrap{
+    max-height:280px; overflow-y:auto;
+  }
+  .fc-event{
+    cursor:pointer;
+  }
+  .fc .fc-daygrid-event{
+    border-radius:6px;
+    padding:2px 4px;
+    font-size:12px;
+  }
+  .fc .fc-daygrid-event-dot{
+    display:none;
+  }
 </style>
 
 <div class="dash">
-  <div class="dashboard-grid">
+  <div class="dashboard-stack">
     <!-- Schedule Calendar using FullCalendar -->
     <div class="panel">
       <h3 style="margin:0 0 12px 0;">Schedule</h3>
@@ -69,26 +81,37 @@
 
           const calendar = new FullCalendar.Calendar(calendarEl, {
             initialView: 'dayGridMonth',
-            height: 260,
-            contentHeight: 220,
+            height: 620,
+            contentHeight: 580,
             events: '/calendar-events',
+            eventClick: function(info) {
+              if (info.event.url) {
+                info.jsEvent.preventDefault();
+                window.location.href = info.event.url;
+              }
+            },
 
             eventDidMount: function (info) {
               const today = new Date().toISOString().slice(0, 10);
+              const status = info.event.extendedProps.status;
 
-              if (info.event.end) {
-                const endDate = info.event.end.toISOString().slice(0, 10);
-
-                if (endDate === today) {
-                  info.el.style.backgroundColor = '#ff9800';
-                  info.el.style.borderColor = '#ff9800';
-                } else {
-                  info.el.style.backgroundColor = '#2196f3';
-                  info.el.style.borderColor = '#2196f3';
-                }
+              if (status === 'pending') {
+                info.el.style.backgroundColor = '#f59e0b';
+                info.el.style.borderColor = '#f59e0b';
+              } else if (info.event.startStr === today) {
+                info.el.style.backgroundColor = '#0f766e';
+                info.el.style.borderColor = '#0f766e';
               } else {
                 info.el.style.backgroundColor = '#2196f3';
                 info.el.style.borderColor = '#2196f3';
+              }
+
+              const timeNeeded = info.event.extendedProps.time_needed;
+              const itemCount = info.event.extendedProps.item_count;
+              if (timeNeeded || itemCount) {
+                info.el.title = [info.event.title, timeNeeded, itemCount ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : '']
+                  .filter(Boolean)
+                  .join(' | ');
               }
             }
           });
@@ -101,7 +124,7 @@
     <!-- Lab Inventory -->
     <div class="panel">
       <h3 style="margin:0 0 12px 0;">Lab Inventory</h3>
-      <div style="max-height:240px; overflow-y:auto;">
+      <div class="inventory-wrap">
         <table class="inventory-table">
           <thead>
             <tr>

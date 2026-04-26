@@ -222,10 +222,13 @@
       </div>
     </div>
     <div class="userbox">
-      {# Prefer username; if missing, fall back to role label #}
+      {# Prefer the formatted real name; if missing, fall back to username or role. #}
+      {% set dname = session.get('display_name') or '' %}
       {% set uname = session.get('username') or '' %}
       {% set role = session.get('role') or '' %}
-      {% if uname %}
+      {% if dname %}
+        <span>{{ dname }}</span>
+      {% elif uname %}
         <span>{{ uname }}</span>
       {% elif role %}
         {% set r = role %}
