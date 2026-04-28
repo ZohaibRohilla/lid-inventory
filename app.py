@@ -204,6 +204,43 @@ def _chemical_request_groups(forms):
             group["status"] = "approved"
     return list(groups.values())
 
+def _upcoming_equipment_requests_for_role(role: str, user_id: int | None):
+    query = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending']))
+    if role == 'faculty':
+        query = query.filter_by(submitted_by=user_id)
+
+    forms = query.order_by(ReleaseForm.submitted_at.asc()).all()
+    grouped = _equipment_request_groups(forms)
+    today = date.today()
+    upcoming = []
+
+    for req in grouped:
+        dt = _parse_date_soft(req["date_needed"] or "")
+        if not dt:
+            continue
+        if dt.date() < today:
+            continue
+
+        representative = req["representative"]
+        subject = representative.course or representative.title or representative.activity_no or "Request"
+        if role in ('admin', 'staff'):
+            target_url = url_for('equipment_schedule', request_ref=req["request_ref"])
+        else:
+            target_url = url_for('receipt_equipment', form_id=representative.id)
+
+        upcoming.append({
+            "request_ref": req["request_ref"],
+            "date_needed": req["date_needed"],
+            "time_needed": req["time_needed"] or "",
+            "item_count": len(req["items"]),
+            "subject": subject,
+            "status": req["status"],
+            "url": target_url,
+        })
+
+    upcoming.sort(key=lambda r: (r["date_needed"], r["time_needed"], r["request_ref"]))
+    return upcoming
+
 def _filter_forms(forms, q: str, month: int | None, year: int | None, date_attr: str, search_fields: list[str]):
     """
     In-memory filter for forms (we keep models unchanged, so date_needed is a string).
@@ -516,12 +553,20 @@ def main_menu():
         print(f"Error fetching trends data: {e}")
         trends_data = {"labels": [], "values": []}
 
+    scheduled_requests = []
+    try:
+        scheduled_requests = _upcoming_equipment_requests_for_role(role, session.get('user_id'))
+    except Exception as e:
+        print(f"Error fetching scheduled requests: {e}")
+        scheduled_requests = []
+
     return render_template(
         'main_menu.html',
         role=role,
         notifications=notifications,
         lab_inventory=lab_inventory,
-        trends_data=trends_data
+        trends_data=trends_data,
+        scheduled_requests=scheduled_requests
     )
 
 # -------------------------
@@ -2035,10 +2080,10 @@ def calendar_events():
 
     for req in requests:
         representative = req["representative"]
-        title_parts = [req["request_ref"]]
-        descriptor = representative.course or representative.section or representative.title or representative.activity_no
-        if descriptor:
-            title_parts.append(descriptor)
+        descriptor = representative.course or representative.title or representative.activity_no or "Request"
+        time_needed = req["time_needed"] or ""
+        item_count = len(req["items"])
+        count_label = f"{item_count} item{'s' if item_count != 1 else ''}"
 
         start = _date_to_iso(req["date_needed"])
         if not start:
@@ -2051,7 +2096,7 @@ def calendar_events():
 
         ev = {
             "id": representative.id,
-            "title": " | ".join(title_parts),
+            "title": " | ".join(part for part in (descriptor, time_needed, count_label) if part),
             "url": event_url,
             "allDay": True,
         }
@@ -2060,8 +2105,9 @@ def calendar_events():
         ev["extendedProps"] = {
             "request_ref": req["request_ref"],
             "status": req["status"],
-            "time_needed": req["time_needed"] or "",
-            "item_count": len(req["items"]),
+            "time_needed": time_needed,
+            "item_count": item_count,
+            "subject": descriptor,
         }
 
         events.append(ev)

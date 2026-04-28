@@ -11,11 +11,34 @@
   .empty{
     color:#6b7280; font-size:14px; padding:8px 2px;
   }
-  
   .dashboard-stack{
-    display:grid; grid-template-columns:1fr; gap:16px; margin-top:16px;
+    display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;
   }
-
+  .schedule-list{
+    display:grid; gap:10px;
+    max-height:292px; overflow-y:auto; padding-right:4px;
+  }
+  .schedule-link{
+    display:block; text-decoration:none; color:#111827;
+    border:1px solid #e5e7eb; border-radius:10px; padding:10px 12px; background:#fff;
+    transition:background .15s, border-color .15s, transform .05s;
+  }
+  .schedule-link:hover{
+    background:#f9fafb; border-color:#cbd5e1;
+  }
+  .schedule-link:active{ transform:translateY(1px); }
+  .schedule-top{
+    display:flex; justify-content:space-between; gap:10px; align-items:flex-start;
+    margin-bottom:6px;
+  }
+  .schedule-subject{ font-weight:700; font-size:14px; line-height:1.25; }
+  .schedule-badge{
+    display:inline-block; padding:3px 8px; border-radius:999px; font-size:11px; font-weight:700;
+  }
+  .schedule-badge.approved{ background:#ecfdf5; color:#166534; border:1px solid #bbf7d0; }
+  .schedule-badge.pending{ background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
+  .schedule-badge.declined{ background:#fce8e8; color:#8b1d1d; border:1px solid #f7caca; }
+  .schedule-meta{ font-size:12px; color:#6b7280; line-height:1.45; }
   .inventory-table{
     width:100%; border-collapse:collapse; font-size:13px;
   }
@@ -31,97 +54,119 @@
   .inventory-table tbody tr:hover{ background:#f9fafb; }
   .status-normal{ background:#d1fae5; color:#065f46; padding:4px 8px; border-radius:4px; font-weight:600; font-size:11px; }
   .status-low{ background:#fee2e2; color:#7f1d1d; padding:4px 8px; border-radius:4px; font-weight:600; font-size:11px; }
-  
   .chart-container{
-    position:relative; width:100%; height:250px;
+    position:relative; width:100%; height:292px;
   }
-
-  #calendar{
-    width:100%;
-  }
-  .fc-scroller-harness, .fc-scroller{
-    max-height:none !important;
-  }
-
+  #calendar{ width:100%; }
   .inventory-wrap{
-    max-height:280px; overflow-y:auto;
+    max-height:292px; overflow-y:auto;
   }
-  .fc-event{
-    cursor:pointer;
+  .fc-event{ cursor:pointer; }
+  .fc .fc-daygrid-day-frame{
+    min-height:70px;
+  }
+  .fc .fc-daygrid-day-events{
+    min-height:0;
   }
   .fc .fc-daygrid-event{
     border-radius:6px;
     padding:2px 4px;
-    font-size:12px;
+    font-size:11px;
+    line-height:1.25;
   }
-  .fc .fc-daygrid-event-dot{
-    display:none;
+  .fc .fc-daygrid-event-dot{ display:none; }
+  .fc .fc-toolbar.fc-header-toolbar{
+    margin-bottom:10px;
+  }
+  .fc .fc-toolbar-title{
+    font-size:18px;
+  }
+  .fc .fc-button{
+    border-radius:8px;
+    padding:6px 10px;
+  }
+  .fc .fc-daygrid-more-link{
+    color:#1677ff;
+    font-size:11px;
+    font-weight:600;
+  }
+  @media (max-width:1180px){
+    .dashboard-stack{ grid-template-columns:1fr; }
   }
 </style>
 
 <div class="dash">
   <div class="dashboard-stack">
-    <!-- Schedule Calendar using FullCalendar -->
-    <div class="panel">
-      <h3 style="margin:0 0 12px 0;">Schedule</h3>
+      <div class="panel">
+        <h3 style="margin:0 0 12px 0;">Calendar</h3>
 
-      <!-- FullCalendar styles -->
-      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.css">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.css">
+        <div id="calendar"></div>
+        <script src="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.js"></script>
+        <script>
+          document.addEventListener('DOMContentLoaded', function () {
+            const calendarEl = document.getElementById('calendar');
 
-      <!-- Calendar container -->
-      <div id="calendar"></div>
+            const calendar = new FullCalendar.Calendar(calendarEl, {
+              initialView: 'dayGridMonth',
+              height: 320,
+              contentHeight: 280,
+              fixedWeekCount: false,
+              dayMaxEventRows: 2,
+              moreLinkClick: 'popover',
+              events: '/calendar-events',
+              eventClick: function(info) {
+                if (info.event.url) {
+                  info.jsEvent.preventDefault();
+                  window.location.href = info.event.url;
+                }
+              },
+              eventDidMount: function (info) {
+                const status = info.event.extendedProps.status;
+                const timeNeeded = info.event.extendedProps.time_needed;
+                const itemCount = info.event.extendedProps.item_count;
 
-      <!-- FullCalendar script -->
-      <script src="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.js"></script>
+                if (status === 'pending') {
+                  info.el.style.backgroundColor = '#f59e0b';
+                  info.el.style.borderColor = '#f59e0b';
+                } else {
+                  info.el.style.backgroundColor = '#2196f3';
+                  info.el.style.borderColor = '#2196f3';
+                }
 
-      <!-- Calendar initialization -->
-      <script>
-        document.addEventListener('DOMContentLoaded', function () {
-          const calendarEl = document.getElementById('calendar');
-
-          const calendar = new FullCalendar.Calendar(calendarEl, {
-            initialView: 'dayGridMonth',
-            height: 620,
-            contentHeight: 580,
-            events: '/calendar-events',
-            eventClick: function(info) {
-              if (info.event.url) {
-                info.jsEvent.preventDefault();
-                window.location.href = info.event.url;
+                if (timeNeeded || itemCount) {
+                  info.el.title = [
+                    info.event.extendedProps.subject || info.event.title,
+                    timeNeeded,
+                    itemCount ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : ''
+                  ].filter(Boolean).join(' | ');
+                }
               }
-            },
+            });
 
-            eventDidMount: function (info) {
-              const today = new Date().toISOString().slice(0, 10);
-              const status = info.event.extendedProps.status;
-
-              if (status === 'pending') {
-                info.el.style.backgroundColor = '#f59e0b';
-                info.el.style.borderColor = '#f59e0b';
-              } else if (info.event.startStr === today) {
-                info.el.style.backgroundColor = '#0f766e';
-                info.el.style.borderColor = '#0f766e';
-              } else {
-                info.el.style.backgroundColor = '#2196f3';
-                info.el.style.borderColor = '#2196f3';
-              }
-
-              const timeNeeded = info.event.extendedProps.time_needed;
-              const itemCount = info.event.extendedProps.item_count;
-              if (timeNeeded || itemCount) {
-                info.el.title = [info.event.title, timeNeeded, itemCount ? `${itemCount} item${itemCount > 1 ? 's' : ''}` : '']
-                  .filter(Boolean)
-                  .join(' | ');
-              }
-            }
+            calendar.render();
           });
+        </script>
+      </div>
 
-          calendar.render();
-        });
-      </script>
-    </div>
-    
-    <!-- Lab Inventory -->
+      <div class="panel">
+        <h3 style="margin:0 0 12px 0;">Schedules</h3>
+        <div class="schedule-list">
+          {% for req in scheduled_requests %}
+            <a class="schedule-link" href="{{ req.url }}">
+              <div class="schedule-top">
+                <div class="schedule-subject">{{ req.subject }}</div>
+                <span class="schedule-badge {{ req.status }}">{{ req.status|title }}</span>
+              </div>
+              <div class="schedule-meta">{{ req.date_needed }}{% if req.time_needed %} | {{ req.time_needed }}{% endif %}</div>
+              <div class="schedule-meta">{{ req.item_count }} item{% if req.item_count != 1 %}s{% endif %} | {{ req.request_ref }}</div>
+            </a>
+          {% else %}
+            <div class="empty">No scheduled requests available.</div>
+          {% endfor %}
+        </div>
+      </div>
+
     <div class="panel">
       <h3 style="margin:0 0 12px 0;">Lab Inventory</h3>
       <div class="inventory-wrap">
@@ -155,13 +200,12 @@
         </table>
       </div>
     </div>
-  </div>
-  
-  <!-- Monthly Trends Chart -->
-  <div class="panel" style="margin-top:16px;">
-    <h3 style="margin:0 0 12px 0;">Monthly Trends</h3>
-    <div class="chart-container">
-      <canvas id="trendsChart"></canvas>
+
+    <div class="panel">
+      <h3 style="margin:0 0 12px 0;">Monthly Trends</h3>
+      <div class="chart-container">
+        <canvas id="trendsChart"></canvas>
+      </div>
     </div>
   </div>
 </div>
