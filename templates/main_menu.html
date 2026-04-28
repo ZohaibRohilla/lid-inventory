@@ -93,6 +93,67 @@
   @media (max-width:1180px){
     .dashboard-stack{ grid-template-columns:1fr; }
   }
+  @media (max-width:700px){
+    .panel{
+      padding:12px;
+    }
+    .schedule-list,
+    .inventory-wrap{
+      max-height:none;
+    }
+    .schedule-link{
+      padding:9px 10px;
+    }
+    .schedule-top{
+      flex-wrap:wrap;
+      gap:6px;
+    }
+    .schedule-subject{
+      font-size:13px;
+    }
+    .schedule-meta{
+      font-size:11px;
+    }
+    .chart-container{
+      height:220px;
+    }
+    .fc .fc-toolbar.fc-header-toolbar{
+      flex-direction:column;
+      align-items:flex-start;
+      gap:8px;
+    }
+    .fc .fc-toolbar-title{
+      font-size:16px;
+    }
+    .fc .fc-button{
+      padding:5px 8px;
+      font-size:12px;
+    }
+    .fc .fc-daygrid-day-frame{
+      min-height:58px;
+    }
+    .fc .fc-daygrid-event{
+      font-size:10px;
+      padding:1px 3px;
+    }
+  }
+  @media (max-width:480px){
+    .inventory-table{
+      font-size:12px;
+    }
+    .inventory-table th,
+    .inventory-table td{
+      padding:8px 9px;
+    }
+    .status-normal,
+    .status-low{
+      font-size:10px;
+      padding:3px 6px;
+    }
+    .chart-container{
+      height:200px;
+    }
+  }
 </style>
 
 <div class="dash">
@@ -109,8 +170,8 @@
 
             const calendar = new FullCalendar.Calendar(calendarEl, {
               initialView: 'dayGridMonth',
-              height: 320,
-              contentHeight: 280,
+              height: window.innerWidth <= 700 ? 290 : 320,
+              contentHeight: window.innerWidth <= 700 ? 250 : 280,
               fixedWeekCount: false,
               dayMaxEventRows: 2,
               moreLinkClick: 'popover',

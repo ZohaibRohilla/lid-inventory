@@ -189,6 +189,121 @@
     .flash.danger{ background:#fce8e8; border-color:#f7caca; color:#8b1d1d;}
     .flash.success{ background:#ecfdf5; border-color:#bbf7d0; color:#166534;}
     .flash.warning{ background:#fffbeb; border-color:#fde68a; color:#92400e;}
+
+    @media (max-width: 900px){
+      html, body{ height:auto; }
+      .app{
+        display:block;
+        min-height:100vh;
+        height:auto;
+      }
+      .header{
+        flex-wrap:wrap;
+        align-items:flex-start;
+        padding:12px 14px;
+        gap:10px;
+      }
+      .brand{
+        min-width:0;
+        flex:1 1 220px;
+        gap:10px;
+      }
+      .brand > div{
+        min-width:0;
+        font-size:14px;
+        line-height:1.25;
+      }
+      .brand small{
+        font-size:12px;
+      }
+      .spacer{
+        display:none;
+      }
+      .notification-container{
+        order:3;
+      }
+      .notification-panel{
+        right:auto;
+        left:0;
+        width:min(330px, calc(100vw - 32px));
+      }
+      .userbox{
+        margin-left:auto;
+        flex-wrap:wrap;
+        justify-content:flex-end;
+        row-gap:6px;
+        font-size:13px;
+      }
+      .main{
+        grid-template-columns:1fr;
+        gap:12px;
+        padding:12px;
+      }
+      .sidebar{
+        height:auto;
+        padding:10px;
+      }
+      .section-title{
+        margin:0 2px 8px;
+      }
+      .nav{
+        flex-direction:row;
+        flex-wrap:nowrap;
+        overflow-x:auto;
+        gap:8px;
+        padding-bottom:4px;
+        margin-top:0;
+        scrollbar-width:thin;
+      }
+      .nav a{
+        flex:0 0 auto;
+        white-space:nowrap;
+        padding:9px 11px;
+        font-size:13px;
+      }
+      .content{
+        padding:12px;
+      }
+      .content table{
+        min-width:640px;
+      }
+      .content .table-wrap{
+        overflow-x:auto;
+      }
+    }
+
+    @media (max-width: 560px){
+      .header{
+        padding:10px 12px;
+      }
+      .logo{
+        width:36px;
+        height:36px;
+      }
+      .brand{
+        flex-basis:100%;
+      }
+      .notification-container{
+        order:2;
+      }
+      .userbox{
+        order:2;
+        width:100%;
+        justify-content:space-between;
+      }
+      .logout{
+        padding:6px 9px;
+      }
+      .main{
+        padding:10px;
+      }
+      .content{
+        padding:10px;
+      }
+      .flash{
+        font-size:13px;
+      }
+    }
   </style>
 </head>
 <body>
