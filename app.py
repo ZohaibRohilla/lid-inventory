@@ -1288,6 +1288,7 @@ def chemical_release_form():
         course_code = request.form.get('course_code', '').strip()
         activity_no = request.form.get('activity_no', '').strip()
         date_needed = request.form.get('date_needed', '').strip()
+        instructor = _current_user_display_name()
         schedule, schedule_error = _combine_time_range(
             request.form.get('time_start', ''),
             request.form.get('time_end', '')
@@ -1295,6 +1296,9 @@ def chemical_release_form():
 
         if not program or not course_code:
             flash("Program and Course Code are required.", "danger")
+            return redirect('/chemical-release-form')
+        if not instructor:
+            flash("Could not determine the logged-in instructor name.", "danger")
             return redirect('/chemical-release-form')
 
         for validation_error in (
@@ -1327,7 +1331,7 @@ def chemical_release_form():
                     schedule=schedule,
                     group_count=request.form.get('group_count', '').strip(),
                     date_needed=date_needed,
-                    instructor=request.form.get('instructor', '').strip(),
+                    instructor=instructor,
                     instructor_signature=request.form.get('instructor_signature', '').strip(),
                     chemical_name=chemical_name,
                     formula=request.form.get(f'formula_{i}', '').strip(),
@@ -1359,7 +1363,7 @@ def chemical_release_form():
         db.session.commit()
         flash(f"Chemical request submitted for staff approval. Reference: {request_ref}", "success")
         return redirect('/main')
-    return render_template('chemical_form.html')
+    return render_template('chemical_form.html', instructor_name=_current_user_display_name())
 
 # -------------------------
 # Damage Form -> staff only

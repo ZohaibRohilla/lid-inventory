@@ -12,11 +12,21 @@
     color:#6b7280; font-size:14px; padding:8px 2px;
   }
   .dashboard-stack{
-    display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px;
+    display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;
   }
   .schedule-list{
     display:grid; gap:10px;
-    max-height:292px; overflow-y:auto; padding-right:4px;
+    max-height:270px; overflow-y:auto; padding-right:4px;
+  }
+  .schedule-panel{
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+  }
+  .schedule-panel .schedule-list{
+    flex:1;
+    max-height:none;
+    min-height:0;
   }
   .schedule-link{
     display:block; text-decoration:none; color:#111827;
@@ -61,46 +71,243 @@
     padding:10px 12px; border-bottom:1px solid #f1f5f9;
   }
   .inventory-table tbody tr:hover{ background:#f9fafb; }
+  .inventory-toolbar{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:0 0 10px;
+  }
+  .inventory-search{
+    width:100%;
+    max-width:360px;
+    border:1px solid #d1d5db;
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:14px;
+    color:#111827;
+    background:#fff;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .inventory-search:focus{
+    border-color:#1677ff;
+    box-shadow:0 0 0 3px rgba(22,119,255,.14);
+  }
+  .inventory-empty-filter{
+    display:none;
+  }
   .status-normal{ background:#d1fae5; color:#065f46; padding:4px 8px; border-radius:4px; font-weight:600; font-size:11px; }
   .status-low{ background:#fee2e2; color:#7f1d1d; padding:4px 8px; border-radius:4px; font-weight:600; font-size:11px; }
   .chart-container{
-    position:relative; width:100%; height:292px;
+    position:relative; width:100%; height:270px;
   }
-  #calendar{ width:100%; }
+  #calendar{
+    width:100%;
+    max-height:320px;
+    overflow-y:auto;
+    padding-right:2px;
+  }
   .calendar-panel{
     min-width:0;
   }
-  .inventory-wrap{
-    max-height:292px; overflow-y:auto;
+  .calendar-heading{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:12px;
+    margin-bottom:8px;
   }
-  .fc-event{ cursor:pointer; }
+  .calendar-heading h3{
+    margin:0;
+    font-size:17px;
+    color:#111827;
+  }
+  .calendar-subtitle{
+    margin-top:2px;
+    color:#6b7280;
+    font-size:12px;
+    line-height:1.35;
+  }
+  .calendar-legend{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:6px;
+  }
+  .calendar-legend span{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    border:1px solid #e5e7eb;
+    border-radius:999px;
+    padding:4px 8px;
+    background:#fff;
+    color:#374151;
+    font-size:11px;
+    font-weight:700;
+    white-space:nowrap;
+  }
+  .calendar-legend span::before{
+    content:"";
+    width:8px;
+    height:8px;
+    border-radius:999px;
+    background:#3b82f6;
+  }
+  .calendar-legend .chemical::before{ background:#16a34a; }
+  .calendar-legend .today::before{ background:#f4c542; }
+  .inventory-wrap{
+    max-height:270px; overflow-y:auto;
+  }
+  .fc{
+    --fc-border-color:#e5e7eb;
+    --fc-page-bg-color:#fff;
+    --fc-neutral-bg-color:#f8fafc;
+    --fc-today-bg-color:rgba(244,197,66,.18);
+    color:#111827;
+  }
+  .fc .fc-scrollgrid{
+    border:1px solid #e5e7eb;
+    border-radius:14px;
+    overflow:hidden;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.75);
+  }
+  .fc .fc-col-header-cell{
+    background:#f8fafc;
+    border-color:#e5e7eb;
+  }
+  .fc .fc-col-header-cell-cushion{
+    display:block;
+    padding:7px 4px;
+    color:#475569;
+    font-size:12px;
+    font-weight:800;
+    text-decoration:none;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+  }
+  .fc .fc-daygrid-day{
+    background:#fff;
+    transition:background .15s;
+  }
+  .fc .fc-daygrid-day:hover{
+    background:#f9fafb;
+  }
   .fc .fc-daygrid-day-frame{
-    min-height:70px;
+    min-height:54px;
+    padding:3px;
+  }
+  .fc .fc-daygrid-day-number{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:19px;
+    height:19px;
+    padding:0 4px;
+    color:#475569;
+    font-size:12px;
+    font-weight:700;
+    text-decoration:none;
+    border-radius:999px;
+  }
+  .fc .fc-day-today .fc-daygrid-day-number{
+    background:#f4c542;
+    color:#111827;
   }
   .fc .fc-daygrid-day-events{
     min-height:0;
+    margin-top:1px;
   }
+  .fc-event{ cursor:pointer; }
   .fc .fc-daygrid-event{
-    border-radius:6px;
-    padding:2px 4px;
-    font-size:11px;
-    line-height:1.25;
+    border:0;
+    border-radius:999px;
+    padding:2px 6px;
+    font-size:10px;
+    line-height:1.2;
+    font-weight:700;
+    box-shadow:0 4px 10px rgba(17,24,39,.12);
+  }
+  .fc .fc-daygrid-event:hover{
+    filter:brightness(.97);
+    transform:translateY(-1px);
+  }
+  .fc .fc-event-main{
+    overflow:hidden;
+    text-overflow:ellipsis;
   }
   .fc .fc-daygrid-event-dot{ display:none; }
   .fc .fc-toolbar.fc-header-toolbar{
-    margin-bottom:10px;
+    align-items:center;
+    margin-bottom:9px;
+    border:1px solid #e5e7eb;
+    border-radius:14px;
+    padding:7px 8px;
+    background:linear-gradient(135deg,#fffaf0,#f8fafc);
   }
   .fc .fc-toolbar-title{
     font-size:18px;
+    font-weight:900;
+    color:#111827;
   }
   .fc .fc-button{
-    border-radius:8px;
-    padding:6px 10px;
+    border:1px solid #f4d35e !important;
+    border-radius:999px !important;
+    min-height:36px;
+    padding:7px 14px !important;
+    background:#f4c542 !important;
+    color:#111827 !important;
+    box-shadow:0 4px 12px rgba(180,124,0,.16) !important;
+    text-transform:capitalize;
+    font-weight:800 !important;
+    transition:background .15s, border-color .15s, box-shadow .15s, transform .05s;
+  }
+  .fc .fc-button:hover,
+  .fc .fc-button:focus{
+    background:#ffd95a !important;
+    border-color:#e3b91f !important;
+    color:#111827 !important;
+    box-shadow:0 6px 16px rgba(180,124,0,.2) !important;
+  }
+  .fc .fc-button:active{
+    transform:translateY(1px);
+  }
+  .fc .fc-button:disabled{
+    background:#ffe79a !important;
+    color:#6b4a00 !important;
+    border-color:#f1dc88 !important;
+    box-shadow:none;
+    opacity:1;
+  }
+  .fc .fc-prev-button,
+  .fc .fc-next-button{
+    width:38px !important;
+    min-width:38px !important;
+    height:38px !important;
+    padding:0 !important;
+    border-radius:999px !important;
+    background:#f4c542 !important;
+    border-color:#e6b72d !important;
+    color:#111827 !important;
+  }
+  .fc .fc-prev-button:hover,
+  .fc .fc-next-button:hover,
+  .fc .fc-prev-button:focus,
+  .fc .fc-next-button:focus{
+    background:#ffd95a !important;
+    border-color:#d6a51e !important;
+    color:#111827 !important;
+  }
+  .fc .fc-icon{
+    font-size:1.05em;
   }
   .fc .fc-daygrid-more-link{
-    color:#1677ff;
+    display:inline-block;
+    margin-top:2px;
+    color:#2563eb;
     font-size:11px;
-    font-weight:600;
+    font-weight:800;
+    text-decoration:none;
   }
   @media (max-width:1280px){
     .dashboard-stack{ grid-template-columns:1fr; }
@@ -112,6 +319,21 @@
     .schedule-list,
     .inventory-wrap{
       max-height:none;
+    }
+    #calendar{
+      max-height:290px;
+    }
+    .calendar-heading{
+      flex-direction:column;
+    }
+    .calendar-legend{
+      justify-content:flex-start;
+    }
+    .inventory-toolbar{
+      display:block;
+    }
+    .inventory-search{
+      max-width:none;
     }
     .schedule-link{
       padding:9px 10px;
@@ -142,14 +364,18 @@
       font-size:12px;
     }
     .fc .fc-daygrid-day-frame{
-      min-height:58px;
+      min-height:48px;
+      padding:3px;
     }
     .fc .fc-daygrid-day-number{
       font-size:12px;
+      min-width:20px;
+      height:20px;
     }
     .fc .fc-daygrid-event{
       font-size:10px;
-      padding:1px 3px;
+      padding:2px 5px;
+      box-shadow:none;
     }
   }
   @media (max-width:480px){
@@ -174,7 +400,17 @@
 <div class="dash">
   <div class="dashboard-stack">
       <div class="panel calendar-panel">
-        <h3 style="margin:0 0 12px 0;">Calendar</h3>
+        <div class="calendar-heading">
+          <div>
+            <h3>Calendar</h3>
+            <div class="calendar-subtitle">Approved laboratory requests by date.</div>
+          </div>
+          <div class="calendar-legend" aria-label="Calendar legend">
+            <span class="equipment">Equipment</span>
+            <span class="chemical">Chemical</span>
+            <span class="today">Today</span>
+          </div>
+        </div>
 
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@latest/main.min.css">
         <div id="calendar"></div>
@@ -187,6 +423,14 @@
               initialView: 'dayGridMonth',
               height: window.innerWidth <= 700 ? 290 : 320,
               contentHeight: window.innerWidth <= 700 ? 250 : 280,
+              headerToolbar: {
+                left: 'title',
+                center: '',
+                right: 'today prev,next'
+              },
+              buttonText: {
+                today: 'Today'
+              },
               fixedWeekCount: false,
               dayMaxEventRows: 2,
               moreLinkClick: 'popover',
@@ -229,7 +473,7 @@
         </script>
       </div>
 
-      <div class="panel">
+      <div class="panel schedule-panel">
         <h3 style="margin:0 0 12px 0;">Schedules</h3>
         <div class="schedule-list">
           {% for req in scheduled_requests %}
@@ -249,6 +493,16 @@
 
     <div class="panel">
       <h3 style="margin:0 0 12px 0;">Lab Inventory</h3>
+      <div class="inventory-toolbar">
+        <input
+          id="homepageInventorySearch"
+          class="inventory-search"
+          type="search"
+          placeholder="Search lab inventory"
+          autocomplete="off"
+          aria-label="Search lab inventory"
+        >
+      </div>
       <div class="inventory-wrap">
         <table class="inventory-table">
           <thead>
@@ -260,7 +514,7 @@
           </thead>
           <tbody>
             {% for item in lab_inventory %}
-            <tr>
+            <tr class="homepage-inventory-row" data-search="{{ item.name|lower }} {{ item.stock }}">
               <td>{{ item.name }}</td>
               <td>{{ item.stock }}</td>
               <td>
@@ -276,6 +530,9 @@
               <td colspan="3" class="empty">No inventory data available.</td>
             </tr>
             {% endfor %}
+            <tr id="homepageInventoryNoResults" class="inventory-empty-filter">
+              <td colspan="3" class="empty">No matching inventory items found.</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -292,6 +549,26 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+  const inventorySearch = document.getElementById('homepageInventorySearch');
+  const inventoryRows = Array.from(document.querySelectorAll('.homepage-inventory-row'));
+  const inventoryNoResults = document.getElementById('homepageInventoryNoResults');
+
+  if (inventorySearch && inventoryRows.length > 0 && inventoryNoResults) {
+    inventorySearch.addEventListener('input', function () {
+      const query = this.value.trim().toLowerCase();
+      let visibleCount = 0;
+
+      inventoryRows.forEach(function (row) {
+        const searchableText = row.dataset.search || row.textContent.toLowerCase();
+        const isVisible = searchableText.includes(query);
+        row.style.display = isVisible ? '' : 'none';
+        if (isVisible) visibleCount += 1;
+      });
+
+      inventoryNoResults.style.display = visibleCount === 0 ? 'table-row' : 'none';
+    });
+  }
+
   const trendsData = JSON.parse('{{ trends_data | tojson }}');
   if (trendsData && trendsData.labels && trendsData.labels.length > 0) {
     const ctx = document.getElementById('trendsChart').getContext('2d');
