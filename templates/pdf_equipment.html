@@ -2,7 +2,7 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Equipment Release Forms — PDF</title>
+  <title>Equipment Release Forms - PDF</title>
   <style>
     @page { size: A4; margin: 20mm; }
     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; color:#111827; }
@@ -14,7 +14,9 @@
     table { width:100%; border-collapse:collapse; font-size:12px; }
     thead th { text-align:left; padding:8px; background:#0a0a0a; color:#fff; }
     tbody td { padding:8px; border-bottom:1px solid #e5e7eb; vertical-align:top; }
-    .right { text-align:right; }
+    .muted { color:#6b7280; }
+    .item { margin-bottom:4px; }
+    .item:last-child { margin-bottom:0; }
     .footer { margin-top:12px; font-size:11px; color:#6b7280; }
     img.logo { width:36px; height:36px; object-fit:cover; border-radius:50%; }
   </style>
@@ -23,7 +25,7 @@
   <div class="header">
     <img class="logo" src="{{ url_for('static', filename='img/seal.png') }}" alt="UST-Legazpi">
     <div class="brand">
-      University of Santo Tomas – Legazpi
+      University of Santo Tomas - Legazpi
       <small>Laboratory and Instrumentation Department</small>
     </div>
   </div>
@@ -36,7 +38,7 @@
   {% if q or month or year %}
   <div class="filters">
     <strong>Filters:</strong>
-    {% if q %} Query = “{{ q }}” {% endif %}
+    {% if q %} Query = "{{ q }}" {% endif %}
     {% if month %} {% if q %} | {% endif %} Month = {{ month }} {% endif %}
     {% if year %} {% if q or month %} | {% endif %} Year = {{ year }} {% endif %}
   </div>
@@ -45,36 +47,44 @@
   <table>
     <thead>
       <tr>
-        <th style="width:60px;">ID</th>
         <th style="width:110px;">Reference</th>
         <th>Program</th>
         <th>Course</th>
-        <th>Equipment</th>
-        <th class="right" style="width:60px;">Qty</th>
-        <th style="width:95px;">Date Needed</th>
+        <th>Equipment Items</th>
+        <th style="width:80px;">Date</th>
+        <th style="width:80px;">Time</th>
         <th>Instructor</th>
       </tr>
     </thead>
     <tbody>
-      {% for f in forms %}
+      {% for req in requests %}
       <tr>
-        <td>{{ f.id }}</td>
-        <td>{{ f.ref_code or '—' }}</td>
-        <td>{{ f.program }}</td>
-        <td>{{ f.course }}</td>
-        <td>{{ f.equipment }}</td>
-        <td class="right">{{ f.qty }}</td>
-        <td>{{ f.date_needed }}</td>
-        <td>{{ f.instructor }}</td>
+        <td>
+          <strong>{{ req['request_ref'] }}</strong><br>
+          <span class="muted">{{ req['item_count'] }} item{% if req['item_count'] != 1 %}s{% endif %}</span>
+        </td>
+        <td>{{ req['program'] }}</td>
+        <td>{{ req['course'] }}</td>
+        <td>
+          {% for item in req['items'] %}
+          <div class="item">
+            {{ item.equipment or '-' }} x{{ item.qty or '-' }}
+            {% if item.specs %}<br><span class="muted">{{ item.specs }}</span>{% endif %}
+          </div>
+          {% endfor %}
+        </td>
+        <td>{{ req['date_needed'] or '-' }}</td>
+        <td>{{ req['time_needed'] or '-' }}</td>
+        <td>{{ req['instructor'] or '-' }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="8">No records match your filters.</td></tr>
+      <tr><td colspan="7">No records match your filters.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 
   <div class="footer">
-    This PDF lists only <em>approved</em> requests (pending/declined are excluded).
+    This PDF lists only approved requests (pending/declined are excluded).
   </div>
 </body>
 </html>

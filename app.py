@@ -1,6 +1,6 @@
 from flask import Flask, render_template, request, redirect, session, url_for, Response, flash, abort, jsonify
 from models import db, Equipment, ReleaseForm, LabItem, DamageForm, ChemicalForm, User
-from rules import check_overdue_items, check_low_stock
+from rules import check_overdue_items, check_low_stock, OVERDUE_DELTA
 from datetime import datetime, timedelta, date
 from dateutil.relativedelta import relativedelta
 from functools import wraps
@@ -10,8 +10,10 @@ from collections import OrderedDict
 from collections import defaultdict, Counter
 from sklearn.linear_model import LinearRegression
 import numpy as np
-from pdf_utils import html_string_to_pdf
+from pdf_utils import html_string_to_pdf, equipment_requests_to_pdf, inventory_items_to_pdf
 import os
+import csv
+import io
 from sqlalchemy import inspect, text
 
 app = Flask(__name__)
@@ -84,6 +86,15 @@ def _normalize_legacy(role):
     if role == 'lab_staff':
         return 'staff'
     return role
+
+def _current_user_display_name():
+    uid = session.get('user_id')
+    if not uid:
+        return session.get('display_name') or session.get('username') or ""
+    user = User.query.get(uid)
+    if user:
+        return user.display_name
+    return session.get('display_name') or session.get('username') or ""
 
 def _parse_date_soft(s: str):
     """
@@ -204,42 +215,66 @@ def _chemical_request_groups(forms):
             group["status"] = "approved"
     return list(groups.values())
 
-def _upcoming_equipment_requests_for_role(role: str, user_id: int | None):
-    query = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending']))
+def _request_descriptor(req, request_type):
+    representative = req["representative"]
+    if request_type == "chemical":
+        return representative.course_code or representative.title or representative.activity_no or "Chemical Request"
+    return representative.course or representative.title or representative.activity_no or "Equipment Request"
+
+def _request_receipt_url(req, request_type):
+    representative = req["representative"]
+    if request_type == "chemical":
+        return url_for('receipt_chemical', form_id=representative.id)
+    return url_for('receipt_equipment', form_id=representative.id)
+
+def _scheduled_request_groups_for_role(role: str, user_id: int | None, include_past=False, statuses=None):
+    statuses = statuses or ['approved']
+    equipment_query = ReleaseForm.query.filter(ReleaseForm.status.in_(statuses))
+    chemical_query = ChemicalForm.query.filter(ChemicalForm.status.in_(statuses))
     if role == 'faculty':
-        query = query.filter_by(submitted_by=user_id)
+        equipment_query = equipment_query.filter_by(submitted_by=user_id)
+        chemical_query = chemical_query.filter_by(submitted_by=user_id)
 
-    forms = query.order_by(ReleaseForm.submitted_at.asc()).all()
-    grouped = _equipment_request_groups(forms)
+    grouped = [
+        (req, "equipment")
+        for req in _equipment_request_groups(equipment_query.order_by(ReleaseForm.submitted_at.asc()).all())
+    ]
+    grouped.extend(
+        (req, "chemical")
+        for req in _chemical_request_groups(chemical_query.order_by(ChemicalForm.submitted_at.asc()).all())
+    )
     today = date.today()
-    upcoming = []
+    scheduled = []
 
-    for req in grouped:
+    for req, request_type in grouped:
         dt = _parse_date_soft(req["date_needed"] or "")
         if not dt:
             continue
-        if dt.date() < today:
+        if not include_past and dt.date() < today:
             continue
 
-        representative = req["representative"]
-        subject = representative.course or representative.title or representative.activity_no or "Request"
-        if role in ('admin', 'staff'):
-            target_url = url_for('equipment_schedule', request_ref=req["request_ref"])
-        else:
-            target_url = url_for('receipt_equipment', form_id=representative.id)
+        target_url = _request_receipt_url(req, request_type)
 
-        upcoming.append({
+        item_count = len(req["items"])
+        scheduled.append({
             "request_ref": req["request_ref"],
+            "request_type": request_type,
             "date_needed": req["date_needed"],
             "time_needed": req["time_needed"] or "",
-            "item_count": len(req["items"]),
-            "subject": subject,
+            "submitted_at": req.get("submitted_at"),
+            "item_count": item_count,
+            "subject": _request_descriptor(req, request_type),
             "status": req["status"],
             "url": target_url,
+            "representative": req["representative"],
+            "items": req["items"],
         })
 
-    upcoming.sort(key=lambda r: (r["date_needed"], r["time_needed"], r["request_ref"]))
-    return upcoming
+    scheduled.sort(key=lambda r: (r["date_needed"], r["time_needed"], r["request_ref"]))
+    return scheduled
+
+def _upcoming_equipment_requests_for_role(role: str, user_id: int | None):
+    return _scheduled_request_groups_for_role(role, user_id)
 
 def _filter_forms(forms, q: str, month: int | None, year: int | None, date_attr: str, search_fields: list[str]):
     """
@@ -274,6 +309,166 @@ def _filter_forms(forms, q: str, month: int | None, year: int | None, date_attr:
 
         out.append(f)
     return out
+
+def _filter_equipment_request_groups(forms, q: str, month: int | None, year: int | None):
+    groups = _equipment_request_groups(forms)
+    qnorm = (q or "").strip().lower()
+    out = []
+    for group in groups:
+        if month or year:
+            dt = _parse_date_soft(group.get("date_needed") or "")
+            if not dt:
+                continue
+            if year and dt.year != year:
+                continue
+            if month and dt.month != month:
+                continue
+
+        if qnorm:
+            hay = [
+                group.get("request_ref") or "",
+                group.get("program") or "",
+                group.get("course") or "",
+                group.get("instructor") or "",
+                group.get("date_needed") or "",
+                group.get("time_needed") or "",
+            ]
+            for item in group["items"]:
+                hay.extend([
+                    str(item.id),
+                    item.ref_code or "",
+                    item.equipment or "",
+                    item.qty or "",
+                    item.specs or "",
+                ])
+            if qnorm not in " ".join(hay).lower():
+                continue
+
+        group["item_count"] = len(group["items"])
+        group["total_qty"] = sum(_safe_int(item.qty) for item in group["items"])
+        out.append(group)
+
+    out.sort(
+        key=lambda group: (
+            group.get("submitted_at") or datetime.min,
+            group["representative"].id
+        ),
+        reverse=True
+    )
+    return out
+
+def _safe_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+def _notification(message, href=None, tone="info", meta=None, key=None):
+    return {
+        "message": message,
+        "href": href,
+        "tone": tone,
+        "meta": meta,
+        "key": key or f"{tone}:{href or ''}:{message}",
+    }
+
+def _format_notification_time(value):
+    if not value:
+        return "Decision date unavailable"
+    if hasattr(value, "strftime"):
+        return value.strftime("%b %d, %Y at %I:%M %p")
+    return str(value)
+
+def _dedupe_notifications(notifications):
+    seen = set()
+    unique = []
+    for notification in notifications:
+        if isinstance(notification, dict):
+            key = (notification.get("message"), notification.get("href"), notification.get("tone"))
+        else:
+            key = (str(notification), None, None)
+        if key not in seen:
+            seen.add(key)
+            unique.append(notification)
+    return unique
+
+def _faculty_request_decision_notifications(user_id):
+    if not user_id:
+        return []
+
+    notifications = []
+    equipment_forms = ReleaseForm.query.filter(
+        ReleaseForm.submitted_by == user_id,
+        ReleaseForm.status.in_(["approved", "declined"])
+    ).order_by(ReleaseForm.decided_at.desc().nullslast(), ReleaseForm.submitted_at.desc()).all()
+
+    for req in _equipment_request_groups(equipment_forms):
+        status = (req.get("status") or "").lower()
+        if status not in ("approved", "declined"):
+            continue
+        ref = req["request_ref"]
+        item_count = len(req["items"])
+        decided_at = req["representative"].decided_at
+        notifications.append(_notification(
+            f"Equipment request {ref} was {status}.",
+            href=url_for('receipt_equipment', form_id=req["representative"].id),
+            tone=status,
+            meta=f"{item_count} item{'s' if item_count != 1 else ''} | {_format_notification_time(decided_at)}",
+            key=f"equipment:{ref}:{status}:{decided_at.isoformat() if decided_at else ''}"
+        ))
+
+    chemical_forms = ChemicalForm.query.filter(
+        ChemicalForm.submitted_by == user_id,
+        ChemicalForm.status.in_(["approved", "declined"])
+    ).order_by(ChemicalForm.decided_at.desc().nullslast(), ChemicalForm.submitted_at.desc()).all()
+
+    for req in _chemical_request_groups(chemical_forms):
+        status = (req.get("status") or "").lower()
+        if status not in ("approved", "declined"):
+            continue
+        ref = req["request_ref"]
+        item_count = len(req["items"])
+        decided_at = req["representative"].decided_at
+        notifications.append(_notification(
+            f"Chemical request {ref} was {status}.",
+            href=url_for('receipt_chemical', form_id=req["representative"].id),
+            tone=status,
+            meta=f"{item_count} item{'s' if item_count != 1 else ''} | {_format_notification_time(decided_at)}",
+            key=f"chemical:{ref}:{status}:{decided_at.isoformat() if decided_at else ''}"
+        ))
+
+    return notifications[:10]
+
+def _staff_inventory_notifications():
+    notifications = []
+
+    for item in Equipment.query.filter_by(is_returned=False).all():
+        overdue = False
+        if item.checked_out_at:
+            try:
+                overdue = datetime.utcnow() - item.checked_out_at > OVERDUE_DELTA
+            except Exception:
+                overdue = False
+        if overdue:
+            notifications.append(_notification(
+                f"{item.name} is overdue!",
+                href=url_for('borrowed_equipment', highlight=item.id),
+                tone="pending",
+                meta=f"Borrowed by {item.checked_out_by or 'Unknown'}",
+                key=f"overdue-equipment:{item.id}"
+            ))
+
+    for item in LabItem.query.all():
+        if item.stock is not None and item.stock <= 3:
+            notifications.append(_notification(
+                f"{item.name} is low on stock!",
+                href=url_for('view_inventory', highlight=item.id),
+                tone="pending",
+                meta=f"Current stock: {item.stock}",
+                key=f"low-stock:{item.id}:{item.stock}"
+            ))
+
+    return notifications
 
 def _get_month_year_args():
     """Utility to parse month/year from query string safely."""
@@ -468,52 +663,13 @@ def main_menu():
     notifications = []
 
     if role in ('staff', 'admin'):
-        # Staff/admin: lab-wide low stock + all overdue items
-        items = Equipment.query.filter_by(is_returned=False).all()
-        overdue_alerts = check_overdue_items(items)
-
-        labitems = LabItem.query.all()
-        lowstock_alerts = check_low_stock(labitems, threshold=3)
-
-        if overdue_alerts:
-            notifications.extend(overdue_alerts)
-        if lowstock_alerts:
-            notifications.extend(lowstock_alerts)
+        notifications.extend(_staff_inventory_notifications())
 
     elif role == 'faculty':
-        # Faculty: only overdue items they personally borrowed.
-        # checked_out_by is populated from the ReleaseForm.instructor field,
-        # so we match on that same instructor name.
-
-        faculty_name = session.get('instructor_name')
-
-        if not faculty_name:
-            # Fall back to username; make sure this matches the value used
-            # in the Instructor field on the Release Form for this faculty.
-            uid = session.get('user_id')
-            if uid:
-                user = User.query.get(uid)
-                if user:
-                    faculty_name = user.display_name
-
-        if faculty_name:
-            my_items = Equipment.query.filter_by(
-                is_returned=False,
-                checked_out_by=faculty_name
-            ).all()
-            overdue_alerts = check_overdue_items(my_items)
-            if overdue_alerts:
-                notifications.extend(overdue_alerts)
+        notifications.extend(_faculty_request_decision_notifications(session.get('user_id')))
 
     # Ensure notifications are unique (avoid accidental duplicates)
-    seen = set()
-    unique_notifications = []
-    for n in notifications:
-        msg = str(n)
-        if msg not in seen:
-            seen.add(msg)
-            unique_notifications.append(n)
-    notifications = unique_notifications
+    notifications = _dedupe_notifications(notifications)
 
     # All LabItem Inventory with low stock flag
     lab_inventory = []
@@ -817,6 +973,7 @@ def _release_form_context():
         "programs": programs,
         "subjects": subjects,
         "grade_levels": grade_levels,
+        "instructor_name": _current_user_display_name(),
     }
 
 @app.route('/release_form', methods=['GET', 'POST'])
@@ -837,7 +994,7 @@ def release_form():
             )
             group_count = request.form.get('group_count', '').strip()
             date_needed = request.form.get('date_needed', '').strip()
-            instructor = request.form.get('instructor', '').strip()
+            instructor = _current_user_display_name()
             instructor_signature = request.form.get('instructor_signature', '').strip()
             
             # Validate required dropdown fields are not empty
@@ -848,7 +1005,7 @@ def release_form():
                 flash("Subject/Course is required.", "danger")
                 return render_template('release_form.html', **_release_form_context())
             if not instructor:
-                flash("Instructor name is required.", "danger")
+                flash("Could not determine the logged-in instructor name.", "danger")
                 return render_template('release_form.html', **_release_form_context())
 
             for validation_error in (
@@ -958,9 +1115,24 @@ def release_form():
 @login_required
 @role_required(['staff', 'admin'])
 def view_inventory():
-    items = LabItem.query.all()
+    items = LabItem.query.order_by(LabItem.name.asc()).all()
     notifications = _get_notifications()
-    return render_template('inventory.html', items=items, notifications=notifications)
+    highlight_id = request.args.get('highlight', '').strip()
+    low_stock_count = sum(1 for item in items if 0 < _safe_int(item.stock) <= 3)
+    out_of_stock_count = sum(1 for item in items if _safe_int(item.stock) <= 0)
+    return render_template(
+        'inventory.html',
+        items=items,
+        notifications=notifications,
+        highlight_id=highlight_id,
+        summary={
+            "total_items": len(items),
+            "total_stock": sum(_safe_int(item.stock) for item in items),
+            "available": len(items) - low_stock_count - out_of_stock_count,
+            "low_stock": low_stock_count,
+            "out_of_stock": out_of_stock_count,
+        }
+    )
 
 @app.route("/inventory/add", methods=["GET", "POST"])
 @login_required
@@ -1024,7 +1196,11 @@ def edit_lab_item(item_id):
 @login_required
 @role_required(['staff', 'admin'])
 def print_inventory_pdf():
-    items = LabItem.query.all()
+    items = LabItem.query.order_by(LabItem.name.asc()).all()
+    pdf = inventory_items_to_pdf(items, generated_at=datetime.now(), low_threshold=3)
+    response = Response(pdf, mimetype='application/pdf')
+    response.headers['Content-Disposition'] = f'inline; filename=inventory_report_{datetime.now().strftime("%Y%m%d_%H%M%S")}.pdf'
+    return response
     
     # Generate HTML for PDF
     html_content = f"""
@@ -1405,7 +1581,13 @@ def receipt_equipment(form_id):
         items = ReleaseForm.query.filter_by(request_ref=form.request_ref).order_by(ReleaseForm.id.asc()).all()
     else:
         items = [form]
-    return render_template('receipt_equipment.html', form=form, items=items, request_ref=_equipment_request_ref(form))
+    return render_template(
+        'receipt_equipment.html',
+        form=form,
+        items=items,
+        request_ref=_equipment_request_ref(form),
+        can_print=(form.status == 'approved')
+    )
 
 @app.route('/receipt/chemical/<int:form_id>')
 @login_required
@@ -1444,7 +1626,88 @@ def usage_history():
 @login_required
 @role_required(['admin'])
 def view_submitted_forms():
-    return render_template('view_submitted_forms.html')
+    equipment_forms = ReleaseForm.query.all()
+    chemical_forms = ChemicalForm.query.all()
+    damage_forms = DamageForm.query.all()
+
+    def _status_summary(forms):
+        counts = Counter((form.status or 'pending').lower() for form in forms)
+        latest = max(
+            forms,
+            key=lambda form: (form.submitted_at or datetime.min, form.id),
+            default=None
+        )
+        latest_label = "No submissions yet"
+        if latest and latest.submitted_at:
+            latest_label = latest.submitted_at.strftime("%b %d, %Y")
+        elif latest:
+            latest_label = f"Record #{latest.id}"
+        return {
+            "total": len(forms),
+            "pending": counts.get("pending", 0),
+            "approved": counts.get("approved", 0),
+            "declined": counts.get("declined", 0),
+            "latest": latest_label,
+        }
+
+    equipment_summary = _status_summary(equipment_forms)
+    chemical_summary = _status_summary(chemical_forms)
+
+    today = datetime.utcnow().date()
+    damage_with_action = sum(
+        1 for form in damage_forms
+        if (form.action_taken or "").strip()
+    )
+    damage_this_month = sum(
+        1 for form in damage_forms
+        if (
+            (parsed := _parse_date_soft(form.date or "")) and
+            parsed.month == today.month and
+            parsed.year == today.year
+        )
+    )
+    latest_damage = max(damage_forms, key=lambda form: form.id, default=None)
+
+    form_cards = [
+        {
+            "title": "Equipment Release Forms",
+            "description": "Requests for laboratory equipment and materials.",
+            "href": url_for('view_equipment_forms'),
+            "summary": equipment_summary,
+            "stats": [
+                ("Pending", equipment_summary["pending"], "pending"),
+                ("Approved", equipment_summary["approved"], "approved"),
+                ("Declined", equipment_summary["declined"], "declined"),
+            ],
+        },
+        {
+            "title": "Chemical Release Forms",
+            "description": "Requests for chemical preparation and release.",
+            "href": url_for('view_chemical_forms'),
+            "summary": chemical_summary,
+            "stats": [
+                ("Pending", chemical_summary["pending"], "pending"),
+                ("Approved", chemical_summary["approved"], "approved"),
+                ("Declined", chemical_summary["declined"], "declined"),
+            ],
+        },
+        {
+            "title": "Damage Reports",
+            "description": "Reported damaged materials and action records.",
+            "href": url_for('view_damage_forms'),
+            "summary": {
+                "total": len(damage_forms),
+                "latest": f"Record #{latest_damage.id}" if latest_damage else "No reports yet",
+            },
+            "stats": [
+                ("With Action", damage_with_action, "approved"),
+                ("This Month", damage_this_month, "pending"),
+                ("Unresolved", len(damage_forms) - damage_with_action, "declined"),
+            ],
+        },
+    ]
+
+    return render_template('view_submitted_forms.html', form_cards=form_cards)
 
 @app.route('/view-equipment-forms')
 @login_required
@@ -1455,19 +1718,10 @@ def view_equipment_forms():
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
 
-    forms = _filter_forms(
-        base,
-        q=q,
-        month=month_i,
-        year=year_i,
-        date_attr='date_needed',
-        search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
-    )
-
-    forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+    requests = _filter_equipment_request_groups(base, q=q, month=month_i, year=year_i)
 
     return render_template('submitted_equipment.html',
-                           forms=forms,
+                           requests=requests,
                            q=q, month=month, year=year)
 
 @app.route('/view-chemical-forms')
@@ -1527,20 +1781,22 @@ def export_equipment_csv():
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
 
-    forms = _filter_forms(
-        base, q=q, month=month_i, year=year_i,
-        date_attr='date_needed',
-        search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
-    )
+    requests = _filter_equipment_request_groups(base, q=q, month=month_i, year=year_i)
 
-    csv_data = [["ID", "Reference", "Program", "Course", "Equipment", "Qty", "Date Needed", "Instructor", "Status"]]
-    for form in forms:
+    csv_data = [["Reference", "Program", "Course", "Items", "Item Count", "Total Qty", "Date Needed", "Time Needed", "Instructor", "Status"]]
+    for req in requests:
+        item_summary = "; ".join(
+            f"{item.equipment or ''} x{item.qty or ''}".strip()
+            for item in req["items"]
+        )
         csv_data.append([
-            form.id, form.ref_code or "", form.program, form.course, form.equipment,
-            form.qty, form.date_needed, form.instructor, form.status
+            req["request_ref"], req["program"], req["course"], item_summary,
+            req["item_count"], req["total_qty"], req["date_needed"], req["time_needed"],
+            req["instructor"], req["status"]
         ])
-    csv_content = "\n".join([",".join(map(str, row)) for row in csv_data])
-    return Response(csv_content, mimetype="text/csv",
+    csv_buffer = io.StringIO()
+    csv.writer(csv_buffer).writerows(csv_data)
+    return Response(csv_buffer.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": "attachment;filename=equipment_release_forms.csv"})
 
 @app.route('/export-damage-csv')
@@ -1599,15 +1855,15 @@ def export_equipment_pdf():
     q = request.args.get('q', '').strip()
     month, year, month_i, year_i = _get_month_year_args()
 
-    forms = _filter_forms(
-        base, q=q, month=month_i, year=year_i,
-        date_attr='date_needed',
-        search_fields=['id', 'program', 'course', 'equipment', 'qty', 'instructor', 'specs', 'ref_code']
-    )
-    forms.sort(key=lambda f: (f.submitted_at or datetime.min, f.id), reverse=True)
+    requests = _filter_equipment_request_groups(base, q=q, month=month_i, year=year_i)
 
-    html_str = render_template('pdf_equipment.html', forms=forms, q=q, month=month, year=year, generated_at=datetime.utcnow())
-    pdf = html_string_to_pdf(html_str, base_url=request.url_root)
+    pdf = equipment_requests_to_pdf(
+        requests,
+        q=q,
+        month=month,
+        year=year,
+        generated_at=datetime.utcnow()
+    )
     filename = "equipment_release_forms.pdf"
     return Response(pdf, mimetype="application/pdf",
                     headers={"Content-Disposition": f"attachment; filename={filename}"})
@@ -2019,39 +2275,19 @@ from datetime import datetime, date  # make sure this is at the top
 @login_required
 @role_required(['staff', 'admin'])
 def equipment_schedule():
-    # Show upcoming scheduled equipment requests that are still active in workflow.
-    forms = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending'])).all()
+    # Show scheduled equipment and chemical requests that are still active in workflow.
     request_target = (request.args.get('request_ref') or '').strip()
 
-    upcoming = []
-    today = date.today()
-
-    for f in forms:
-        dn = (f.date_needed or '').strip()
-        if not dn:
-            continue
-        try:
-            # assuming HTML date input => YYYY-MM-DD
-            d = datetime.strptime(dn, '%Y-%m-%d').date()
-        except ValueError:
-            continue
-
-        if d >= today:
-            upcoming.append((d, f))
-
-    # sort by date_needed then request reference
-    upcoming.sort(key=lambda x: (x[0], _equipment_request_ref(x[1])))
-
-    groups_by_ref = _equipment_request_groups([f for _, f in upcoming])
-
     grouped = {}
-    for group in groups_by_ref:
-        dn = (group["date_needed"] or "").strip()
-        try:
-            d = datetime.strptime(dn, '%Y-%m-%d').date()
-        except ValueError:
+    for req in _scheduled_request_groups_for_role(
+        _normalize_legacy(session.get('role')),
+        session.get('user_id'),
+        include_past=True
+    ):
+        dt = _parse_date_soft(req["date_needed"] or "")
+        if not dt:
             continue
-        grouped.setdefault(d.strftime('%Y-%m-%d'), []).append(group)
+        grouped.setdefault(dt.date().isoformat(), []).append(req)
 
     return render_template('schedule.html', grouped=grouped, request_target=request_target)
 
@@ -2060,13 +2296,9 @@ def equipment_schedule():
 @app.route('/calendar-events', methods=['GET'])
 @login_required
 def calendar_events():
-    """Return grouped equipment requests as FullCalendar event objects."""
+    """Return grouped equipment and chemical requests as FullCalendar event objects."""
     role = _normalize_legacy(session.get('role'))
-    query = ReleaseForm.query.filter(ReleaseForm.status.in_(['approved', 'pending']))
-    if role == 'faculty':
-        query = query.filter_by(submitted_by=session.get('user_id'))
-    forms = query.order_by(ReleaseForm.submitted_at.asc()).all()
-    requests = _equipment_request_groups(forms)
+    requests = _scheduled_request_groups_for_role(role, session.get('user_id'), include_past=True)
     events = []
 
     def _date_to_iso(s: str):
@@ -2080,7 +2312,8 @@ def calendar_events():
 
     for req in requests:
         representative = req["representative"]
-        descriptor = representative.course or representative.title or representative.activity_no or "Request"
+        request_type = req["request_type"]
+        descriptor = req["subject"]
         time_needed = req["time_needed"] or ""
         item_count = len(req["items"])
         count_label = f"{item_count} item{'s' if item_count != 1 else ''}"
@@ -2089,14 +2322,11 @@ def calendar_events():
         if not start:
             continue
 
-        if role in ('admin', 'staff'):
-            event_url = url_for('equipment_schedule', request_ref=req["request_ref"])
-        else:
-            event_url = url_for('receipt_equipment', form_id=representative.id)
+        event_url = _request_receipt_url(req, request_type)
 
         ev = {
-            "id": representative.id,
-            "title": " | ".join(part for part in (descriptor, time_needed, count_label) if part),
+            "id": f"{request_type}-{representative.id}",
+            "title": " | ".join(part for part in (request_type.title(), descriptor, time_needed, count_label) if part),
             "url": event_url,
             "allDay": True,
         }
@@ -2104,6 +2334,7 @@ def calendar_events():
             ev["start"] = start
         ev["extendedProps"] = {
             "request_ref": req["request_ref"],
+            "request_type": request_type,
             "status": req["status"],
             "time_needed": time_needed,
             "item_count": item_count,
@@ -2251,7 +2482,8 @@ def delete_suggestion(field, value):
 def borrowed_equipment():
     items = Equipment.query.filter_by(is_returned=False).all()
     notifications = _get_notifications()
-    return render_template('borrowed_equipment.html', items=items, notifications=notifications)
+    highlight_id = request.args.get('highlight', '').strip()
+    return render_template('borrowed_equipment.html', items=items, notifications=notifications, highlight_id=highlight_id)
 
 @app.route('/inventory/suggest')
 @login_required
@@ -2287,19 +2519,11 @@ def _get_notifications():
     notifications = []
     
     if role in ['staff', 'admin']:
-        # Overdue equipment (only items not returned)
-        items = Equipment.query.filter_by(is_returned=False).all()
-        overdue_alerts = check_overdue_items(items)
-        if overdue_alerts:
-            notifications.extend(overdue_alerts)
-        
-        # Low stock inventory alerts (threshold 3)
-        lab_items = LabItem.query.all()
-        low_stock_alerts = check_low_stock(lab_items, threshold=3)
-        if low_stock_alerts:
-            notifications.extend(low_stock_alerts)
+        notifications.extend(_staff_inventory_notifications())
+    elif role == 'faculty':
+        notifications.extend(_faculty_request_decision_notifications(session.get('user_id')))
     
-    return notifications
+    return _dedupe_notifications(notifications)
 
 @app.context_processor
 def inject_notifications():

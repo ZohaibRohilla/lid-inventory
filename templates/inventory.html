@@ -3,56 +3,186 @@
 
 {% block content %}
 <style>
-  /* Scoped to this template */
-  .inv h2{ margin:6px 0 14px; }
-  .toolbar{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+  .inv h2{ margin:0; font-size:24px; }
+  .page-head{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:14px;
+    margin:4px 0 16px;
+    flex-wrap:wrap;
+  }
+  .page-sub{ color:#6b7280; margin:5px 0 0; font-size:14px; }
+  .summary-grid{
+    display:grid;
+    grid-template-columns:repeat(4, minmax(0, 1fr));
+    gap:12px;
+    margin-bottom:14px;
+  }
+  .summary-card{
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    background:#fff;
+    padding:14px;
+    box-shadow:0 6px 18px rgba(0,0,0,.05);
+  }
+  .summary-label{ color:#6b7280; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+  .summary-value{ font-size:30px; line-height:1; font-weight:800; margin-top:8px; }
+  .summary-card.ok{ border-color:#bbf7d0; background:#ecfdf5; }
+  .summary-card.warn{ border-color:#fde68a; background:#fffbeb; }
+  .summary-card.danger{ border-color:#fecaca; background:#fef2f2; }
+  .toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:10px;
+    margin-bottom:10px;
+    flex-wrap:wrap;
+  }
   .search-box{
-    flex:0 0 auto; width:200px; display:flex; align-items:center; gap:8px;
+    width:min(100%, 340px);
+    position:relative;
+  }
+  .search-box i{
+    position:absolute;
+    left:12px;
+    top:50%;
+    transform:translateY(-50%);
+    color:#6b7280;
+    font-size:14px;
   }
   .search-box input{
-    width:100%; padding:10px 12px; border:1px solid #e5e7eb; border-radius:10px; font-size:14px;
-    outline:none; transition:border-color .15s;
+    width:100%;
+    padding:11px 12px 11px 36px;
+    border:1px solid #e5e7eb;
+    border-radius:10px;
+    font-size:14px;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
   }
-  .search-box input:focus{ border-color:#1677ff; }
+  .search-box input:focus{
+    border-color:#1677ff;
+    box-shadow:0 0 0 3px rgba(22,119,255,.14);
+  }
+  .toolbar-actions{ display:flex; gap:8px; flex-wrap:wrap; }
   .btn{
-    display:inline-block; padding:10px 14px; border-radius:12px; border:1px solid #e5e7eb;
-    text-decoration:none; font-weight:600; font-size:14px; cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:10px 14px;
+    border-radius:10px;
+    border:1px solid #e5e7eb;
+    text-decoration:none;
+    font-weight:700;
+    font-size:14px;
+    cursor:pointer;
+    color:#111827;
+    background:#fff;
+    white-space:nowrap;
   }
-  .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
-  .btn-primary:active{ transform:translateY(1px); }
-  .btn-secondary{ background:#fff; color:#111827; border-color:#e5e7eb; box-shadow:0 4px 12px rgba(0,0,0,.08); }
+  .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.22); }
   .btn-secondary:hover{ background:#f9fafb; }
-  .btn-secondary:active{ transform:translateY(1px); }
+  .btn:active{ transform:translateY(1px); }
 
   .table-wrap{
-    background:#fff; border:1px solid #e5e7eb; border-radius:12px; overflow:hidden;
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    overflow:hidden;
   }
   table{ width:100%; border-collapse:collapse; }
   thead th{
-    text-align:left; padding:10px 12px; background:#0a0a0a; color:#fff; font-weight:700;
+    text-align:left;
+    padding:11px 12px;
+    background:#111827;
+    color:#fff;
+    font-weight:700;
+    font-size:13px;
   }
   tbody td{
-    padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top;
+    padding:12px;
+    border-top:1px solid #f1f5f9;
+    vertical-align:top;
   }
   tbody tr:hover{ background:#f9fafb; }
-  .badge{
-    display:inline-block; padding:4px 8px; border-radius:999px; border:1px solid #e5e7eb; font-size:12px;
-    background:#fff;
+  .focus-row{
+    background:#fff7d6 !important;
+    outline:2px solid #f6c223;
+    outline-offset:-2px;
   }
+  .item-name{ font-weight:500; }
+  .description{ color:#6b7280; font-size:13px; margin-top:3px; line-height:1.35; }
+  .stock-number{ font-weight:800; font-size:18px; }
+  .stock-label{ color:#6b7280; font-size:12px; margin-top:2px; }
+  .badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:5px 9px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:800;
+    border:1px solid #e5e7eb;
+  }
+  .badge.ok{ background:#ecfdf5; border-color:#bbf7d0; color:#166534; }
+  .badge.low{ background:#fffbeb; border-color:#fde68a; color:#92400e; }
+  .badge.out{ background:#fef2f2; border-color:#fecaca; color:#991b1b; }
+  .maintenance{ color:#374151; font-size:13px; line-height:1.35; }
+  .maintenance .muted{ color:#6b7280; }
   .muted{ color:#6b7280; }
-  .no-results{ text-align:center; padding:20px; color:#6b7280; }
+  .no-results{ text-align:center; padding:22px; color:#6b7280; }
+  @media (max-width: 900px){
+    .summary-grid{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .table-wrap{ overflow-x:auto; }
+    table{ min-width:840px; }
+  }
+  @media (max-width: 520px){
+    .summary-grid{ grid-template-columns:1fr; }
+    .toolbar-actions, .btn{ width:100%; justify-content:center; }
+  }
 </style>
 
 <div class="inv">
-  <h2>Equipment Inventory</h2>
+  <div class="page-head">
+    <div>
+      <h2>Equipment Inventory</h2>
+      <p class="page-sub">Track stock levels, maintenance notes, and low-stock items in one view.</p>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <div class="summary-card">
+      <div class="summary-label">Inventory Items</div>
+      <div class="summary-value">{{ summary.total_items }}</div>
+    </div>
+    <div class="summary-card ok">
+      <div class="summary-label">Available</div>
+      <div class="summary-value">{{ summary.available }}</div>
+    </div>
+    <div class="summary-card warn">
+      <div class="summary-label">Low Stock</div>
+      <div class="summary-value">{{ summary.low_stock }}</div>
+    </div>
+    <div class="summary-card danger">
+      <div class="summary-label">Out of Stock</div>
+      <div class="summary-value">{{ summary.out_of_stock }}</div>
+    </div>
+  </div>
 
   <div class="toolbar">
     <div class="search-box">
-      <input type="text" id="searchInput" placeholder="Search">
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="text" id="searchInput" placeholder="Search inventory" aria-label="Search inventory">
     </div>
-    <div style="display:flex; gap:8px;">
-      <a class="btn btn-secondary" href="{{ url_for('print_inventory_pdf') }}" target="_blank">Print PDF</a>
-      <a class="btn btn-primary" href="{{ url_for('add_lab_item') }}">Add Item</a>
+    <div class="toolbar-actions">
+      <a class="btn btn-secondary" href="{{ url_for('print_inventory_pdf') }}" target="_blank">
+        <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+        Print PDF
+      </a>
+      <a class="btn btn-primary" href="{{ url_for('add_lab_item') }}">
+        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+        Add Item
+      </a>
     </div>
   </div>
 
@@ -60,33 +190,63 @@
     <table>
       <thead>
         <tr>
-          <th>Name</th>
-          <th>Stock</th>
-          <th>Status</th>
+          <th>Item</th>
+          <th style="width:110px;">Stock</th>
+          <th style="width:150px;">Status</th>
+          <th>Maintenance</th>
           <th style="width:120px;">Actions</th>
         </tr>
       </thead>
       <tbody id="tableBody">
         {% for item in items %}
-        <tr class="inventory-row" data-name="{{ item.name.lower() }}">
-          <td>{{ item.name }}</td>
-          <td>{{ item.stock }}</td>
+        {% set stock = item.stock|int %}
+        <tr class="inventory-row"
+            id="inventory-item-{{ item.id }}"
+            data-name="{{ item.name.lower() }}"
+            data-status="{% if stock <= 0 %}out{% elif stock <= 3 %}low{% else %}available{% endif %}">
           <td>
-            {% if item.stock|int <= 0 %}
-              <span class="badge">Out of Stock</span>
-            {% elif item.stock|int < 3 %}
-              <span class="badge">Low</span>
+            <div class="item-name">{{ item.name }}</div>
+            {% if item.description %}
+              <div class="description">{{ item.description }}</div>
             {% else %}
-              <span class="badge">OK</span>
+              <div class="description">No description provided.</div>
             {% endif %}
           </td>
           <td>
-            <a class="btn" href="{{ url_for('edit_lab_item', item_id=item.id) }}">Edit</a>
+            <div class="stock-number">{{ item.stock }}</div>
+            <div class="stock-label">units</div>
+          </td>
+          <td>
+            {% if stock <= 0 %}
+              <span class="badge out"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i> Out of Stock</span>
+            {% elif stock <= 3 %}
+              <span class="badge low"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Low Stock</span>
+            {% else %}
+              <span class="badge ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Available</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="maintenance">
+              {% if item.maintenance_status %}
+                <strong>{{ item.maintenance_status }}</strong>
+              {% else %}
+                <span class="muted">No status set</span>
+              {% endif %}
+              {% if item.maintenance_notes %}
+                <div class="muted">{{ item.maintenance_notes }}</div>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            <a class="btn" href="{{ url_for('edit_lab_item', item_id=item.id) }}">
+              <i class="fa-solid fa-pen" aria-hidden="true"></i>
+              Edit
+            </a>
           </td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="4" class="muted">No inventory items yet.</td>
+          <td colspan="5" class="muted">No inventory items yet.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -96,6 +256,15 @@
 </div>
 
 <script>
+  const highlightedInventoryId = '{{ highlight_id or "" }}';
+  if (highlightedInventoryId) {
+    const highlightedRow = document.getElementById(`inventory-item-${highlightedInventoryId}`);
+    if (highlightedRow) {
+      highlightedRow.classList.add('focus-row');
+      highlightedRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
   document.getElementById('searchInput').addEventListener('keyup', function() {
     const searchTerm = this.value.toLowerCase();
     const rows = document.querySelectorAll('.inventory-row');
@@ -103,7 +272,6 @@
 
     rows.forEach(row => {
       const name = row.dataset.name;
-      
       if (name.includes(searchTerm)) {
         row.style.display = '';
         visibleCount++;
@@ -116,4 +284,3 @@
   });
 </script>
 {% endblock %}
-

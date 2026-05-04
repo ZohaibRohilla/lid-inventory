@@ -27,8 +27,19 @@
   }
   tbody td{
     padding:8px 10px; border-top:1px solid #f1f5f9; font-size:13px;
+    vertical-align:top;
   }
   .muted{ color:#6b7280; }
+  .type-badge{
+    display:inline-block;
+    padding:4px 8px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:700;
+    border:1px solid #e5e7eb;
+  }
+  .type-badge.equipment{ background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+  .type-badge.chemical{ background:#ecfdf5; color:#166534; border-color:#bbf7d0; }
   .focus-row{
     background:#fff7d6;
     outline:2px solid #f6c223;
@@ -43,10 +54,14 @@
     border:1px solid #f6c223;
     font-size:14px;
   }
+  @media (max-width: 900px){
+    .day-block{ overflow-x:auto; }
+    table{ min-width:820px; }
+  }
 </style>
 
 <div class="sched">
-  <h2>Equipment Schedule</h2>
+  <h2>Request Schedule</h2>
 
   <div class="panel">
     {% if request_target %}
@@ -59,7 +74,9 @@
         <table>
           <thead>
             <tr>
+              <th style="width:110px;">Type</th>
               <th style="width:170px;">Request Reference</th>
+              <th>Subject</th>
               <th style="width:130px;">Date Needed</th>
               <th style="width:120px;">Time Needed</th>
               <th style="width:140px;">Submitted At</th>
@@ -69,17 +86,19 @@
           <tbody>
             {% for req in requests %}
             <tr id="req-{{ req['request_ref'] }}" class="{% if request_target and req['request_ref'] == request_target %}focus-row{% endif %}">
+              <td><span class="type-badge {{ req['request_type'] }}">{{ req['request_type']|title }}</span></td>
               <td class="muted">{{ req['request_ref'] }}</td>
-              <td>{{ req['date_needed'] or '—' }}</td>
-              <td>{{ req['time_needed'] or '—' }}</td>
+              <td>{{ req['subject'] }}</td>
+              <td>{{ req['date_needed'] or '-' }}</td>
+              <td>{{ req['time_needed'] or '-' }}</td>
               <td class="muted">
                 {% if req['submitted_at'] %}
                   {{ req['submitted_at'].strftime('%Y-%m-%d %H:%M') }}
                 {% else %}
-                  —
+                  -
                 {% endif %}
               </td>
-              <td><a href="{{ url_for('receipt_equipment', form_id=req['representative'].id) }}">View</a></td>
+              <td><a href="{{ req['url'] }}">View</a></td>
             </tr>
             {% endfor %}
           </tbody>
@@ -87,7 +106,7 @@
       </div>
       {% endfor %}
     {% else %}
-      <p class="muted">No upcoming approved equipment reservations.</p>
+      <p class="muted">No approved requests available.</p>
     {% endif %}
   </div>
 </div>

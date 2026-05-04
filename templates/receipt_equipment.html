@@ -10,6 +10,14 @@
     .content{ border:none; box-shadow:none; padding:0 !important; }
     .no-print{ display:none !important; }
     .receipt{ border:none; box-shadow:none; }
+    body.pending-receipt .receipt{ display:none !important; }
+    body.pending-receipt::before{
+      content:"This equipment receipt cannot be printed while the request is pending.";
+      display:block;
+      padding:32px;
+      font:16px system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color:#111827;
+    }
   }
 
   .receipt{
@@ -64,6 +72,15 @@
     border-radius:10px;
     color:#7f1d1d;
   }
+  .pending-panel{
+    margin-top:12px;
+    border:1px solid #fed7aa;
+    background:#fff7ed;
+    color:#9a3412;
+    border-radius:12px;
+    padding:12px 14px;
+    font-weight:600;
+  }
 
   .actions{ margin-top:16px; }
   .btn{
@@ -72,6 +89,15 @@
   }
   .btn-primary{ background:#1677ff; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(22,119,255,.25); }
 </style>
+
+<script>
+  {% if not can_print %}
+  document.body.classList.add('pending-receipt');
+  window.addEventListener('beforeprint', function() {
+    alert('This equipment receipt cannot be printed until the request is approved.');
+  });
+  {% endif %}
+</script>
 
 <div class="receipt">
   <div class="top">
@@ -96,6 +122,12 @@
     <div class="decision-panel">
       <div class="title">Decline Reason</div>
       <div class="note">{{ form.decision_notes or '—' }}</div>
+    </div>
+  {% endif %}
+
+  {% if not can_print %}
+    <div class="pending-panel">
+      This receipt cannot be printed yet. Printing becomes available after the request is approved.
     </div>
   {% endif %}
 
@@ -141,7 +173,9 @@
   </table>
 
   <div class="actions no-print">
+    {% if can_print %}
     <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
+    {% endif %}
     {% if session.get('role') == 'faculty' %}
       <a class="btn" href="{{ url_for('my_requests') }}">Back to My Requests</a>
     {% else %}

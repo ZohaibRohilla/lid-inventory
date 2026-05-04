@@ -121,14 +121,54 @@
       margin-top:0;
     }
     .notification-item {
+      display:block;
+      text-decoration:none;
       background: #f6c22315;
       border-radius: 7px;
       padding: 8px 10px;
       margin-bottom: 8px;
       font-size: 14px;
       color: #111827;
+      border:1px solid transparent;
+      line-height:1.35;
+      opacity:.82;
+    }
+    .notification-item:hover{
+      border-color:#e5e7eb;
+      background:#fff;
     }
     .notification-item:last-child { margin-bottom:0; }
+    .notification-item.approved{
+      background:#ecfdf5;
+      border-color:#bbf7d0;
+      color:#166534;
+    }
+    .notification-item.declined{
+      background:#fef2f2;
+      border-color:#fecaca;
+      color:#991b1b;
+    }
+    .notification-item.pending{
+      background:#fffbeb;
+      border-color:#fde68a;
+      color:#92400e;
+    }
+    .notification-meta{
+      display:block;
+      margin-top:3px;
+      font-size:12px;
+      color:#6b7280;
+    }
+    .notification-item.approved .notification-meta{ color:#15803d; }
+    .notification-item.declined .notification-meta{ color:#b91c1c; }
+    .notification-item.unread{
+      opacity:1;
+      box-shadow:inset 3px 0 0 #1677ff;
+      font-weight:700;
+    }
+    .notification-item.unread .notification-meta{
+      font-weight:500;
+    }
 
     .main{
       display:grid;
@@ -330,14 +370,28 @@
       <button class="notification-bell" id="notificationBell" aria-label="Notifications">
         <i class="fa fa-bell"></i>
         {% if notifications and notifications|length > 0 %}
-          <span class="notification-count">{{ notifications|length }}</span>
+          <span class="notification-count" id="notificationCount">{{ notifications|length }}</span>
         {% endif %}
       </button>
       <div class="notification-panel" id="notificationPanel">
         <h3>Notifications</h3>
         {% if notifications and notifications|length > 0 %}
           {% for notif in notifications %}
-            <div class="notification-item">{{ notif }}</div>
+            {% if notif is mapping %}
+              {% if notif.href %}
+                <a class="notification-item {{ notif.tone or '' }} unread" href="{{ notif.href }}" data-notification-key="{{ notif.key }}">
+                  {{ notif.message }}
+                  {% if notif.meta %}<span class="notification-meta">{{ notif.meta }}</span>{% endif %}
+                </a>
+              {% else %}
+                <div class="notification-item {{ notif.tone or '' }} unread" data-notification-key="{{ notif.key }}">
+                  {{ notif.message }}
+                  {% if notif.meta %}<span class="notification-meta">{{ notif.meta }}</span>{% endif %}
+                </div>
+              {% endif %}
+            {% else %}
+              <div class="notification-item">{{ notif }}</div>
+            {% endif %}
           {% endfor %}
         {% else %}
           <div class="notification-item">No notifications.</div>
@@ -430,6 +484,59 @@
 <script>
   const notificationBell = document.getElementById('notificationBell');
   const notificationPanel = document.getElementById('notificationPanel');
+  const notificationCount = document.getElementById('notificationCount');
+  const notificationStorageKey = 'lidInventoryReadNotifications';
+
+  function getReadNotifications() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(notificationStorageKey) || '[]'));
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  function saveReadNotifications(readSet) {
+    localStorage.setItem(notificationStorageKey, JSON.stringify(Array.from(readSet)));
+  }
+
+  function refreshNotificationReadState() {
+    const readSet = getReadNotifications();
+    const items = document.querySelectorAll('[data-notification-key]');
+    let unreadCount = 0;
+
+    items.forEach(item => {
+      const key = item.getAttribute('data-notification-key');
+      if (readSet.has(key)) {
+        item.classList.remove('unread');
+      } else {
+        item.classList.add('unread');
+        unreadCount++;
+      }
+    });
+
+    if (notificationCount) {
+      if (unreadCount > 0) {
+        notificationCount.textContent = unreadCount;
+        notificationCount.style.display = '';
+      } else {
+        notificationCount.style.display = 'none';
+      }
+    }
+  }
+
+  document.querySelectorAll('[data-notification-key]').forEach(item => {
+    item.addEventListener('click', function() {
+      const key = this.getAttribute('data-notification-key');
+      const readSet = getReadNotifications();
+      readSet.add(key);
+      saveReadNotifications(readSet);
+      this.classList.remove('unread');
+      refreshNotificationReadState();
+    });
+  });
+
+  refreshNotificationReadState();
+
   if (notificationBell && notificationPanel) {
     notificationBell.addEventListener('click', function(e) {
       e.stopPropagation();

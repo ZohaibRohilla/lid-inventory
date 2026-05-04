@@ -39,6 +39,15 @@
   .schedule-badge.pending{ background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
   .schedule-badge.declined{ background:#fce8e8; color:#8b1d1d; border:1px solid #f7caca; }
   .schedule-meta{ font-size:12px; color:#6b7280; line-height:1.45; }
+  .schedule-type{
+    display:inline-block;
+    margin-right:6px;
+    font-size:11px;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+    color:#374151;
+  }
   .inventory-table{
     width:100%; border-collapse:collapse; font-size:13px;
   }
@@ -190,12 +199,16 @@
               },
               eventDidMount: function (info) {
                 const status = info.event.extendedProps.status;
+                const requestType = info.event.extendedProps.request_type;
                 const timeNeeded = info.event.extendedProps.time_needed;
                 const itemCount = info.event.extendedProps.item_count;
 
                 if (status === 'pending') {
                   info.el.style.backgroundColor = '#f59e0b';
                   info.el.style.borderColor = '#f59e0b';
+                } else if (requestType === 'chemical') {
+                  info.el.style.backgroundColor = '#16a34a';
+                  info.el.style.borderColor = '#16a34a';
                 } else {
                   info.el.style.backgroundColor = '#2196f3';
                   info.el.style.borderColor = '#2196f3';
@@ -226,7 +239,7 @@
                 <span class="schedule-badge {{ req.status }}">{{ req.status|title }}</span>
               </div>
               <div class="schedule-meta">{{ req.date_needed }}{% if req.time_needed %} | {{ req.time_needed }}{% endif %}</div>
-              <div class="schedule-meta">{{ req.item_count }} item{% if req.item_count != 1 %}s{% endif %} | {{ req.request_ref }}</div>
+              <div class="schedule-meta"><span class="schedule-type">{{ req.request_type }}</span>{{ req.item_count }} item{% if req.item_count != 1 %}s{% endif %} | {{ req.request_ref }}</div>
             </a>
           {% else %}
             <div class="empty">No scheduled requests available.</div>

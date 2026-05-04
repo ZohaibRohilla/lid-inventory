@@ -3,7 +3,12 @@
 
 {% block content %}
 <style>
-  .hub h2{ margin:6px 0 14px; }
+  .hub h2{ margin:6px 0 6px; }
+  .hub-intro{
+    color:#6b7280;
+    margin:0 0 16px;
+    font-size:14px;
+  }
   .cards{
     display:grid;
     grid-template-columns: repeat(3, minmax(0,1fr));
@@ -12,39 +17,158 @@
   @media (max-width: 980px){ .cards{ grid-template-columns: 1fr; } }
 
   .card-link{
-    display:block; text-decoration:none; color:inherit;
-    background:#fff; border:1px solid #e5e7eb; border-radius:14px;
-    padding:20px; transition: transform .06s ease, box-shadow .15s ease, border-color .15s ease;
+    display:flex;
+    flex-direction:column;
+    gap:16px;
+    min-height:260px;
+    text-decoration:none;
+    color:inherit;
+    background:#fff;
+    border:1px solid #e5e7eb;
+    border-radius:12px;
+    padding:18px;
+    transition: transform .06s ease, box-shadow .15s ease, border-color .15s ease;
     box-shadow: 0 8px 22px rgba(0,0,0,.06);
-    text-align:center;
   }
   .card-link:hover{
     transform: translateY(-1px);
     border-color:#d1d5db;
     box-shadow: 0 12px 28px rgba(0,0,0,.08);
   }
-  .card-title{ font-weight:700; margin:0 0 6px; font-size:16px; }
-  .card-desc{ color:#6b7280; font-size:14px; }
+  .card-head{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .card-title{ font-weight:700; margin:0 0 6px; font-size:17px; }
+  .card-desc{ color:#6b7280; font-size:14px; line-height:1.45; }
+  .card-arrow{
+    display:grid;
+    place-items:center;
+    width:34px;
+    height:34px;
+    border:1px solid #e5e7eb;
+    border-radius:50%;
+    color:#111827;
+    flex:0 0 auto;
+  }
+  .primary-stat{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:12px;
+    padding:14px 0;
+    border-top:1px solid #f1f5f9;
+    border-bottom:1px solid #f1f5f9;
+  }
+  .total-number{
+    font-size:38px;
+    line-height:1;
+    font-weight:800;
+  }
+  .stat-label{
+    color:#6b7280;
+    font-size:13px;
+    margin-top:5px;
+  }
+  .latest{
+    text-align:right;
+    min-width:96px;
+  }
+  .latest strong{
+    display:block;
+    font-size:13px;
+    margin-bottom:4px;
+  }
+  .latest span{
+    color:#6b7280;
+    font-size:13px;
+  }
+  .status-grid{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0,1fr));
+    gap:8px;
+  }
+  .status-item{
+    border:1px solid #e5e7eb;
+    border-radius:10px;
+    padding:10px 8px;
+    background:#f9fafb;
+    min-width:0;
+  }
+  .status-item strong{
+    display:block;
+    font-size:18px;
+    line-height:1.1;
+  }
+  .status-item span{
+    display:block;
+    color:#6b7280;
+    font-size:12px;
+    margin-top:4px;
+    overflow-wrap:anywhere;
+  }
+  .status-item.pending{ border-color:#fde68a; background:#fffbeb; }
+  .status-item.approved{ border-color:#bbf7d0; background:#ecfdf5; }
+  .status-item.declined{ border-color:#fecaca; background:#fef2f2; }
+  .card-action{
+    margin-top:auto;
+    color:#1677ff;
+    font-size:14px;
+    font-weight:700;
+  }
+  @media (max-width: 520px){
+    .primary-stat{
+      align-items:flex-start;
+      flex-direction:column;
+    }
+    .latest{
+      text-align:left;
+    }
+  }
 </style>
 
 <div class="hub">
   <h2>View Submitted Forms</h2>
+  <p class="hub-intro">Monitor submission volume, approval status, and recent records before opening a detailed list.</p>
 
   <div class="cards">
-    <a class="card-link" href="{{ url_for('view_equipment_forms') }}">
-      <div class="card-title">Equipment Release Forms</div>
-      <div class="card-desc">All submitted equipment/materials releases.</div>
-    </a>
+    {% for card in form_cards %}
+    <a class="card-link" href="{{ card.href }}">
+      <div class="card-head">
+        <div>
+          <div class="card-title">{{ card.title }}</div>
+          <div class="card-desc">{{ card.description }}</div>
+        </div>
+        <div class="card-arrow" aria-hidden="true">
+          <i class="fa-solid fa-arrow-right"></i>
+        </div>
+      </div>
 
-    <a class="card-link" href="{{ url_for('view_chemical_forms') }}">
-      <div class="card-title">Chemical Release Forms</div>
-      <div class="card-desc">Submissions for chemical requests and releases.</div>
-    </a>
+      <div class="primary-stat">
+        <div>
+          <div class="total-number">{{ card.summary.total }}</div>
+          <div class="stat-label">Total submitted</div>
+        </div>
+        <div class="latest">
+          <strong>Latest</strong>
+          <span>{{ card.summary.latest }}</span>
+        </div>
+      </div>
 
-    <a class="card-link" href="{{ url_for('view_damage_forms') }}">
-      <div class="card-title">Damage Reports</div>
-      <div class="card-desc">Reported damaged materials and actions taken.</div>
+      <div class="status-grid">
+        {% for label, value, tone in card.stats %}
+        <div class="status-item {{ tone }}">
+          <strong>{{ value }}</strong>
+          <span>{{ label }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="card-action">Open records</div>
     </a>
+    {% endfor %}
   </div>
 </div>
 {% endblock %}

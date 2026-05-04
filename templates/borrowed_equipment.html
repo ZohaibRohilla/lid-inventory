@@ -16,6 +16,11 @@
     vertical-align:top;
   }
   tbody tr:hover{ background:#f9fafb; }
+  .focus-row{
+    background:#fff7d6 !important;
+    outline:2px solid #f6c223;
+    outline-offset:-2px;
+  }
   .btn{
     display:inline-block; padding:6px 12px; border-radius:10px; border:1px solid #e5e7eb;
     text-decoration:none; font-weight:600; font-size:13px; cursor:pointer;
@@ -44,7 +49,7 @@
       </thead>
       <tbody>
         {% for item in items %}
-        <tr>
+        <tr id="borrowed-item-{{ item.id }}" class="{% if highlight_id and highlight_id|int == item.id %}focus-row{% endif %}">
           <td>{{ item.id }}</td>
           <td>{{ item.name }}</td>
           <td>{{ item.checked_out_by }}</td>
@@ -62,4 +67,13 @@
     </table>
   </div>
 </div>
+<script>
+  const highlightedBorrowedId = '{{ highlight_id or "" }}';
+  if (highlightedBorrowedId) {
+    const highlightedRow = document.getElementById(`borrowed-item-${highlightedBorrowedId}`);
+    if (highlightedRow) {
+      highlightedRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+</script>
 {% endblock %}

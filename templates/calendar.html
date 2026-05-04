@@ -35,10 +35,14 @@
         eventDidMount: function (info) {
           const today = new Date().toISOString().slice(0, 10);
           const status = info.event.extendedProps.status;
+          const requestType = info.event.extendedProps.request_type;
 
           if (status === 'pending') {
             info.el.style.backgroundColor = '#f59e0b';
             info.el.style.borderColor = '#f59e0b';
+          } else if (requestType === 'chemical') {
+            info.el.style.backgroundColor = '#16a34a';
+            info.el.style.borderColor = '#16a34a';
           } else if (info.event.startStr === today) {
             info.el.style.backgroundColor = '#0f766e';
             info.el.style.borderColor = '#0f766e';

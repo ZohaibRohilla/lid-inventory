@@ -36,10 +36,36 @@
   tbody td{ padding:10px 12px; border-top:1px solid #f1f5f9; vertical-align:top; }
   tbody tr:hover{ background:#f9fafb; }
   .muted{ color:#6b7280; }
+  .ref{ font-weight:700; }
+  .item-list{ display:flex; flex-direction:column; gap:8px; }
+  .item-line{
+    display:grid;
+    grid-template-columns:minmax(160px, 1fr) auto;
+    gap:10px;
+    align-items:start;
+  }
+  .item-name{ font-weight:600; }
+  .item-specs{ color:#6b7280; font-size:13px; margin-top:2px; }
+  .qty-pill{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:46px;
+    padding:4px 8px;
+    border-radius:999px;
+    background:#f3f4f6;
+    font-weight:700;
+    font-size:13px;
+  }
+  .summary-line{ color:#6b7280; font-size:13px; margin-top:6px; }
 
   .actions{ display:flex; justify-content:flex-end; margin-top:12px; gap:10px; flex-wrap:wrap; }
   .btn-success{ background:#22c55e; color:#fff; border-color:transparent; box-shadow:0 8px 20px rgba(34,197,94,.25); }
   .btn-dark{ background:#111827; color:#fff; border-color:#111827; }
+  @media (max-width: 760px){
+    .table-wrap{ overflow-x:auto; }
+    table{ min-width:900px; }
+  }
 </style>
 
 <div class="submitted">
@@ -50,14 +76,13 @@
     </div>
   </div>
 
-  <!-- Filters (submit as GET to the same route) -->
   <form class="filters" method="get" action="{{ url_for('view_equipment_forms') }}">
     <input
       class="input"
       type="text"
       name="q"
       value="{{ q or '' }}"
-      placeholder="Search by ID, reference, program, course, equipment, instructor…"
+      placeholder="Search by ID, reference, program, course, equipment, instructor..."
       aria-label="Search"
     />
     <input
@@ -86,31 +111,49 @@
     <table>
       <thead>
         <tr>
-          <th style="width:70px;">ID</th>
-          <th>Reference</th>
+          <th style="width:150px;">Reference</th>
           <th>Program</th>
           <th>Course</th>
-          <th>Equipment</th>
-          <th>Qty</th>
-          <th>Date Needed</th>
+          <th>Equipment Items</th>
+          <th style="width:130px;">Date Needed</th>
+          <th style="width:130px;">Time Needed</th>
           <th>Instructor</th>
         </tr>
       </thead>
       <tbody>
-        {% for form in forms %}
+        {% for req in requests %}
         <tr>
-          <td>{{ form.id }}</td>
-          <td>{{ form.ref_code or '—' }}</td>
-          <td>{{ form.program }}</td>
-          <td>{{ form.course }}</td>
-          <td>{{ form.equipment }}</td>
-          <td>{{ form.qty }}</td>
-          <td>{{ form.date_needed }}</td>
-          <td>{{ form.instructor }}</td>
+          <td>
+            <div class="ref">{{ req['request_ref'] }}</div>
+            <div class="summary-line">
+              {{ req['item_count'] }} item{% if req['item_count'] != 1 %}s{% endif %}
+              {% if req['total_qty'] %} / {{ req['total_qty'] }} total qty{% endif %}
+            </div>
+          </td>
+          <td>{{ req['program'] }}</td>
+          <td>{{ req['course'] }}</td>
+          <td>
+            <div class="item-list">
+              {% for item in req['items'] %}
+              <div class="item-line">
+                <div>
+                  <div class="item-name">{{ item.equipment or '-' }}</div>
+                  {% if item.specs %}
+                  <div class="item-specs">{{ item.specs }}</div>
+                  {% endif %}
+                </div>
+                <span class="qty-pill">x{{ item.qty or '-' }}</span>
+              </div>
+              {% endfor %}
+            </div>
+          </td>
+          <td>{{ req['date_needed'] or '-' }}</td>
+          <td>{{ req['time_needed'] or '-' }}</td>
+          <td>{{ req['instructor'] or '-' }}</td>
         </tr>
         {% else %}
         <tr>
-          <td colspan="8" class="muted">No forms match your filters.</td>
+          <td colspan="7" class="muted">No forms match your filters.</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -118,7 +161,6 @@
   </div>
 
   <div class="actions">
-    <!-- Preserve filters in exports -->
     <a
       class="btn btn-success"
       href="{{ url_for('export_equipment_csv', q=q or None, month=month or None, year=year or None) }}"
@@ -131,4 +173,3 @@
   </div>
 </div>
 {% endblock %}
-

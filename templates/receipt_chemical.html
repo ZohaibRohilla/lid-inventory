@@ -138,7 +138,11 @@
 
   <div class="actions no-print">
     <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
-    <a class="btn" href="{{ url_for('my_requests') }}">Back to My Requests</a>
+    {% if session.get('role') == 'faculty' %}
+      <a class="btn" href="{{ url_for('my_requests') }}">Back to My Requests</a>
+    {% else %}
+      <button class="btn" type="button" onclick="window.history.back()">Back</button>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
